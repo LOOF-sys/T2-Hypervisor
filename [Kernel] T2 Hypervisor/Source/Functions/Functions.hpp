@@ -20,9 +20,14 @@ typedef long long int64_t;
 namespace Functions
 {
 	// asm functions
-	extern "C" void EnableVMX(void** ReferenceToVmxOnRegionPointer);
+	extern "C" int enable_vmx(PVOID VmxOnRegion);
 	extern "C" void DebugBreakpoint(LPCSTR Reason);
-	extern "C" void SetVirtualMachine(void** ReferenceToControlStructurePointer);
-	extern "C" PVOID GetVirtualMachine();
-	extern "C" bool StartVirtualMachine();
+	extern "C" void set_vmcs(PVOID ControlStructure);
+	extern "C" PVOID get_vmcs();
+	extern "C" bool start_vm();
+	extern "C" uint64_t readvmxbasic();
+	extern "C" void disable_vmx();
+	PVOID AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo = 0x1000);
+	PVOID AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo, void** PhysicalAddress);
+	PVOID GetPhysicalAddressFromVirtual(PVOID VirtualAddress);
 }

@@ -1,27 +1,82 @@
 .code
 
-EnableVMX proc
-vmxon qword ptr [rcx] ; because intel wants a memory operand so, we pass a pointer to the pointer of the page
+enable_vmx proc
+mov r8, rcx ; store argument
+mov rax, cr0
+and rax, 1 ; PE bit (bit 0)
+cmp rax, 0
+mov rbx, 1
+jz error ; if physical address mode is enabled then vmx cant proceed
+mov rax, cr4
+or rax, 2000h ; enable VMX (bit 13)
+mov cr4, rax
+xor rax, rax
+mov rcx, 0C0000080h
+rdmsr
+xor rcx, rcx
+shl rdx, 32
+or rcx, rax
+or rcx, rdx
+mov rax, 400h
+not rax
+and rcx, rax ; disable IA32_EFER.LMA (32 bit mode)
+mov rax, rcx
+mov rdx, rcx
+shr rdx, 32
+mov rcx, 0C0000080h
+wrmsr
+;xor rax, rax
+;mov rcx, 480h ; IA32_VMX_BASIC
+;rdmsr
+;and rax, 7FFFFFFFh ; (first bit = 1 place) sets 32nd bit to zero
+;mov [r8], rax
+vmxon qword ptr [r8] ; [] indicates that its a memory operand, it does not indicate we are indexing
+mov rbx, 2
+jb error ; CF flag set if vmxon fails
+xor rax, rax
 ret
-EnableVMX endp
-
-SetVirtualMachine proc
-vmptrld qword ptr [rcx]
+error:
+mov rax, rbx ; rbx is the error code register
 ret
-SetVirtualMachine endp
+enable_vmx endp
 
-GetVirtualMachine proc
-sub rsp, 16 ; allocate 8 bytes and a poitner, first 8 bytes being the return value and the pointer being the reference to the return value's address
-mov rax, rsp ; rax contains the address pointing to the lower half of the stack allocation (effective address pointer)
-add rax, 8 ; increment rax up to point to the upper half of the stack allocation (return value)
-mov [rsp], rax ; loads the effective address to the upper half of the stack
+disable_vmx proc
+vmxoff
+ret
+disable_vmx endp
+
+readvmxbasic proc
+xor rax, rax
+mov rcx, 480h ; IA32_VMX_BASIC
+rdmsr
+xor rcx, rcx
+shl rdx, 32
+or rcx, rax
+or rcx, rdx
+mov rax, rcx
+ret
+readvmxbasic endp
+
+set_vmcs proc
+mov r8, rcx
+xor rax, rax
+mov rcx, 480h ; IA32_VMX_BASIC
+rdmsr
+mov [r8], rax
+vmptrld qword ptr [r8] ; for some reason keeps throwing #UD
+xor rax, rax
+ret
+set_vmcs endp
+
+get_vmcs proc
+sub rsp, 8
 vmptrst qword ptr [rsp]
-mov rax, [rsp+8] ; the vmcs pointer is stored onto the stack from the previous operation so we copy it into rax and return
-add rsp, 16
+mov rax, [rsp]
+add rsp, 8
 ret
-GetVirtualMachine endp
+get_vmcs endp
 
-StartVirtualMachine proc
+start_vm proc ; passes the current thread to the VM
 vmlaunch
 jz error ; if vmlaunch fails, jump to the handler block
 mov rax, 1
@@ -29,7 +84,7 @@ ret
 error:
 mov rax, 0
 ret
-StartVirtualMachine endp
+start_vm endp
 
 DebugBreakpoint proc ; 1 parameter moved to rcx to signify the error reason
 int 3

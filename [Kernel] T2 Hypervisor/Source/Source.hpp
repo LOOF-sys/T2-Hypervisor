@@ -6,6 +6,7 @@
 #include <intrin.h>
 
 #define ArraySize(array) (sizeof(array) / sizeof(array[0]))
+#define PAGE_SIZE 0x1000
 #define DriverDirectory(drivername) "\\SystemRoot\\System32\\drivers\\"##drivername
 #define DriverDirectoryA(drivername) "\\SystemRoot\\System32\\drivers\\"##drivername
 #define DriverDirectoryW(drivername) L"\\SystemRoot\\System32\\drivers\\"##drivername
@@ -21,6 +22,7 @@
 #define CESystemDirectoryW(filename) L"\\??\\C:\\Windows\\System32\\"##filename
 #define NULLSPACE
 #define NPTR nullptr
+#define ASM_SUCCESS(value) (!value)
 
 #if (!defined CPP_COMPATABILITY)
 typedef unsigned char uint8_t;

@@ -2,31 +2,59 @@
 #include "Functions/Functions.hpp"
 using namespace Functions;
 
-
+void DriverUnload(PDRIVER_OBJECT DriverObject)
+{
+	DbgPrintEx(0, 0, "Driver unloaded\n");
+}
 
 // first 2 parameters will be ignored as this driver is going to be manual mapped
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
-	auto VmxOnRegion = (PBYTE)ExAllocatePool(NonPagedPoolNx, 0x1000);
-	if (!VmxOnRegion)
-	{
-		DbgPrintEx(0, 0, "Page allocatio failed 1");
-		return 0;
-	}
-	EnableVMX((void**)&VmxOnRegion);
+	if (DriverObject) DriverObject->DriverUnload = DriverUnload;
 
-	auto ControlStructure = (PBYTE)ExAllocatePool(NonPagedPoolNx, 0x1000);
-	if (!ControlStructure)
+	// create physical address space of vmxon region and retrieve its virtual
+	PVOID VmxOnRegionPhysicalAddress = nullptr;
+	PVOID VmxOnRegion = AllocateContiguousAlignedMemory(0x1000, 0x1000, &VmxOnRegionPhysicalAddress);
+	if (!VmxOnRegion || !VmxOnRegionPhysicalAddress)
 	{
-		DbgPrintEx(0, 0, "Page allocatio failed 2");
+		DbgPrintEx(0, 0, "VmxOnRegion could not be allocated, results: %p, %p\n", VmxOnRegion, VmxOnRegionPhysicalAddress);
+		if (VmxOnRegion) MmFreeContiguousMemory(VmxOnRegion);
 		return 0;
 	}
-	SetVirtualMachine((void**)&ControlStructure);
 
-	if (!StartVirtualMachine())
+	// read lower vmx basic msr and set the vmcs id
+	uint64_t VmxBasic = readvmxbasic();
+	VmxBasic = (VmxBasic & 0x7fffffff);
+	memcpy(VmxOnRegion, &VmxBasic, sizeof(uint32_t));
+
+	// create a virtual address that points to a page that contains the physical address in "VmxOnRegion"
+	PVOID VmxOnRegionPointer = AllocateAlignedMemory(NonPagedPool, 0x1000);
+	if (!VmxOnRegionPointer)
 	{
-		//DebugBreakpoint("VM Launch failed");
+		DbgPrintEx(0, 0, "Page allocation failed 2");
+		MmFreeContiguousMemory(VmxOnRegion);
 		return 0;
 	}
+
+	// initalize the 4kb reference page with the physical address
+	*(void**)VmxOnRegionPointer = VmxOnRegionPhysicalAddress;
+
+	// integrity check
+	DbgPrintEx(0, 0, "Check up: %p, %p, %p\n", VmxOnRegion, VmxOnRegionPhysicalAddress, VmxOnRegionPointer);
+
+	// pass the 4kb aligned reference to the vmxon instruction
+	int Code = enable_vmx(VmxOnRegionPointer);
+	if (!ASM_SUCCESS(Code))
+	{
+		DbgPrintEx(0, 0, "VMX cant proceed with code: %i\n", Code);
+		MmFreeContiguousMemory(VmxOnRegion);
+		//ExFreePool(VmxOnRegionPointer);
+		return 0;
+	}
+
+	disable_vmx();
+	DbgPrintEx(0, 0, "Vmx Operation successfully cycled through\n");
+	MmFreeContiguousMemory(VmxOnRegion);
+	ExFreePool(VmxOnRegionPointer);
 	return 0;
 }
