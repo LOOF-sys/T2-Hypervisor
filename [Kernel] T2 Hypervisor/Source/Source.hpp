@@ -22,7 +22,7 @@
 #define CESystemDirectoryW(filename) L"\\??\\C:\\Windows\\System32\\"##filename
 #define NULLSPACE
 #define NPTR nullptr
-#define ASM_SUCCESS(value) (!value)
+#define ASM_SUCCESS(value) (!(value))
 
 #if (!defined CPP_COMPATABILITY)
 typedef unsigned char uint8_t;

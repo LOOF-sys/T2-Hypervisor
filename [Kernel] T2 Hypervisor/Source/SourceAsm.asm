@@ -25,11 +25,6 @@ mov rdx, rcx
 shr rdx, 32
 mov rcx, 0C0000080h
 wrmsr
-;xor rax, rax
-;mov rcx, 480h ; IA32_VMX_BASIC
-;rdmsr
-;and rax, 7FFFFFFFh ; (first bit = 1 place) sets 32nd bit to zero
-;mov [r8], rax
 vmxon qword ptr [r8] ; [] indicates that its a memory operand, it does not indicate we are indexing
 mov rbx, 2
 jb error ; CF flag set if vmxon fails
@@ -39,6 +34,16 @@ error:
 mov rax, rbx ; rbx is the error code register
 ret
 enable_vmx endp
+
+remove_vmcs proc
+vmclear qword ptr [rcx]
+jz fail
+mov rax, 0
+ret
+fail:
+mov rax, 1
+ret
+remove_vmcs endp
 
 disable_vmx proc
 vmxoff
@@ -58,13 +63,15 @@ ret
 readvmxbasic endp
 
 set_vmcs proc
-mov r8, rcx
+vmptrld qword ptr [rcx] ; for some reason keeps throwing #UD
+mov rbx, 1
+jb fail
+mov rbx, 2
+jz fail
 xor rax, rax
-mov rcx, 480h ; IA32_VMX_BASIC
-rdmsr
-mov [r8], rax
-vmptrld qword ptr [r8] ; for some reason keeps throwing #UD
-xor rax, rax
+ret
+fail:
+mov rax, rbx
 ret
 set_vmcs endp
 

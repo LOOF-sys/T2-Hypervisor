@@ -3,6 +3,7 @@
 #define DriverDirectory(drivername) "\\SystemRoot\\System32\\drivers\\"##drivername
 #define DriverDirectoryA(drivername) "\\SystemRoot\\System32\\drivers\\"##drivername
 #define DriverDirectoryW(drivername) L"\\SystemRoot\\System32\\drivers\\"##drivername
+#define InitalizeReferenceInDetailedMemory(Target, DetailedMemory) Target.Reference.VirtualAddress = DetailedMemory.VirtualAddress; Target.Reference.PhysicalAddress = DetailedMemory.PhysicalAddress; Target.Reference.AlignedVirtualAddr = DetailedMemory.AlignedVirtualAddr; Target.Reference.AlignedPhysicalAddr = DetailedMemory.AlignedPhysicalAddr
 
 typedef struct DETAILED_MEMORY
 {
@@ -31,14 +32,68 @@ typedef struct INITALIZE_WITH_REFERENCE
 	ADDRESS_TYPE AddressType;
 } *PINITALIZE_WITH_REFERENCE;
 
-#define InitalizeReferenceInDetailedMemory(Target, DetailedMemory) Target.Reference.VirtualAddress = DetailedMemory.VirtualAddress; Target.Reference.PhysicalAddress = DetailedMemory.PhysicalAddress; Target.Reference.AlignedVirtualAddr = DetailedMemory.AlignedVirtualAddr; Target.Reference.AlignedPhysicalAddr = DetailedMemory.AlignedPhysicalAddr
+constexpr uint64_t GlobalMemoryTablesSize = sizeof(PVOID) * 4096;
+uint64_t GlobalPoolsTableIndex = 0;
+uint64_t GlobalContiguousMemoryTableIndex = 0;
+void** GlobalPoolsTable = {};
+void** GlobalContiguousMemoryTable = {};
 
 namespace Functions
 {
+	bool InitalizeGlobalMemoryTables()
+	{
+		GlobalPoolsTable = (void**)ExAllocatePool(NonPagedPool, GlobalMemoryTablesSize);
+		if (!GlobalPoolsTable) return false;
+		GlobalContiguousMemoryTable = (void**)((uint64_t)GlobalPoolsTable + (GlobalMemoryTablesSize / 2));
+		return true;
+	}
+
+	void RegisterMemoryPool(PVOID VirtualAddress)
+	{
+		if (!GlobalPoolsTable)
+		{
+			DbgPrintEx(0, 0, "[WARNING]: FORGETTING TO INITALIZE THE GLOBAL MEMORY TABLES, NON-RELIABLE AUTO INITALIZATION HAS SAVED YOU FROM BSOD\n");
+			InitalizeGlobalMemoryTables();
+		}
+		GlobalPoolsTable[GlobalPoolsTableIndex++] = VirtualAddress;
+	}
+
+	void RegisterContiguousMemory(PVOID VirtualAddress)
+	{
+		if (!GlobalContiguousMemoryTable)
+		{
+			DbgPrintEx(0, 0, "[WARNING]: FORGETTING TO INITALIZE THE GLOBAL MEMORY TABLES, NON-RELIABLE AUTO INITALIZATION HAS SAVED YOU FROM BSOD\n");
+			InitalizeGlobalMemoryTables();
+		}
+		GlobalContiguousMemoryTable[GlobalContiguousMemoryTableIndex++] = VirtualAddress;
+	}
+
+	void DeallocateAllDriverMemory()
+	{
+		// crashes here
+		for (uint64_t i = (GlobalPoolsTableIndex - 1); i > 0; i--)
+		{
+			if (i > GlobalPoolsTableIndex) break;
+			ExFreePool(GlobalPoolsTable[i]);
+			if (i == 0) break;
+		}
+
+		for (uint64_t i = (GlobalContiguousMemoryTableIndex - 1); i > 0; i--)
+		{
+			if (i > GlobalContiguousMemoryTableIndex) break;
+			MmFreeContiguousMemory(GlobalContiguousMemoryTable[i]);
+			if (i == 0) break;
+		}
+
+		ExFreePool(GlobalPoolsTable); // reason we only free this one is because this is the base page (both tables are linked to the same page)
+	}
+
 	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo, INITALIZE_WITH_REFERENCE InitalizeWithReference)
 	{
 		PVOID Address = ExAllocatePool(AllocationProtect, Size + AlignTo);
 		if (!Address) return {};
+		RtlZeroMemory(Address, Size + AlignTo);
+		RegisterMemoryPool(Address);
 
 		DETAILED_MEMORY DetailedMemory = {};
 		DetailedMemory.VirtualAddress = Address;
@@ -51,6 +106,8 @@ namespace Functions
 			DETAILED_MEMORY ReferenceToTargetPool = {};
 			Address = ExAllocatePool(NonPagedPool, 0x2000);
 			if (!Address) return DetailedMemory;
+			RtlZeroMemory(Address, 0x2000);
+			RegisterMemoryPool(Address);
 			ReferenceToTargetPool.VirtualAddress = Address;
 			Address = (PVOID)((uint64_t)Address + 0x1000);
 			Address = (PVOID)((uint64_t)Address & (~0x1000));
@@ -70,6 +127,8 @@ namespace Functions
 
 		PVOID VirtualAddress = MmAllocateContiguousMemory(Size + AlignTo, MaxPhysicalAddress);
 		if (!VirtualAddress) return {};
+		RtlZeroMemory(VirtualAddress, Size + AlignTo);
+		RegisterContiguousMemory(VirtualAddress);
 
 		DETAILED_MEMORY DetailedMemory = {};
 		DetailedMemory.VirtualAddress = VirtualAddress;
@@ -83,6 +142,8 @@ namespace Functions
 			DETAILED_MEMORY ReferenceToTargetPool = {};
 			VirtualAddress = ExAllocatePool(NonPagedPool, 0x2000);
 			if (!VirtualAddress) return DetailedMemory;
+			RtlZeroMemory(VirtualAddress, 0x2000);
+			RegisterMemoryPool(VirtualAddress);
 			ReferenceToTargetPool.VirtualAddress = VirtualAddress;
 			VirtualAddress = (PVOID)((uint64_t)VirtualAddress + 0x1000);
 			VirtualAddress = (PVOID)((uint64_t)VirtualAddress & (~0x1000));

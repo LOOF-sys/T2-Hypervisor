@@ -49,11 +49,14 @@ namespace Functions
 	// asm functions
 	extern "C" int enable_vmx(PVOID VmxOnRegion);
 	extern "C" void DebugBreakpoint(LPCSTR Reason);
-	extern "C" void set_vmcs(PVOID ControlStructure);
+	extern "C" int set_vmcs(PVOID ControlStructure);
+	extern "C" int remove_vmcs(PVOID ControlStructure);
 	extern "C" PVOID get_vmcs();
 	extern "C" bool start_vm();
 	extern "C" uint64_t readvmxbasic();
 	extern "C" void disable_vmx();
+	void DeallocateAllDriverMemory();
+	bool InitalizeGlobalMemoryTables();
 	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });
 	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });
 	PVOID GetPhysicalAddressFromVirtual(PVOID VirtualAddress);

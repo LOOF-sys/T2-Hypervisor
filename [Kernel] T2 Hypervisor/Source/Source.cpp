@@ -11,14 +11,18 @@ void DriverUnload(PDRIVER_OBJECT DriverObject)
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
 	if (DriverObject) DriverObject->DriverUnload = DriverUnload;
+	if (!InitalizeGlobalMemoryTables())
+	{
+		DbgPrintEx(0, 0, "Memory Tables could not be created\n");
+		return 0;
+	}
 
 	// create physical address space of vmxon region and retrieve its virtual
 	DETAILED_MEMORY VmxOnRegion = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL });
 	if (!VmxOnRegion.VirtualAddress || !VmxOnRegion.PhysicalAddress || !VmxOnRegion.Reference.VirtualAddress)
 	{
 		DbgPrintEx(0, 0, "VmxOnRegion could not be allocated, results: %p, %p, %p\n", VmxOnRegion.VirtualAddress, VmxOnRegion.PhysicalAddress, VmxOnRegion.Reference.VirtualAddress);
-		if (VmxOnRegion.VirtualAddress) MmFreeContiguousMemory(VmxOnRegion.VirtualAddress);
-		if (VmxOnRegion.Reference.VirtualAddress) ExFreePool(VmxOnRegion.Reference.VirtualAddress);
+		DeallocateAllDriverMemory();
 		return 0;
 	}
 
@@ -32,14 +36,42 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 	if (!ASM_SUCCESS(Code))
 	{
 		DbgPrintEx(0, 0, "VMX cant proceed with code: %i\n", Code);
-		MmFreeContiguousMemory(VmxOnRegion.VirtualAddress);
-		ExFreePool(VmxOnRegion.Reference.VirtualAddress);
+		DeallocateAllDriverMemory();
 		return 0;
 	}
 
+	// allocate the vmcs and create a reference page with the allocation for faster reference
+	DETAILED_MEMORY Vmcs = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL });
+	if (!Vmcs.VirtualAddress || !Vmcs.PhysicalAddress || !Vmcs.Reference.VirtualAddress)
+	{
+		DbgPrintEx(0, 0, "Vmcs creation failed");
+		DeallocateAllDriverMemory();
+		disable_vmx();
+		return 0;
+	}
+	*(uint64_t*)(Vmcs.AlignedVirtualAddr) = VmxBasic;
+
+	// attempt to set the vmcs
+	if (!ASM_SUCCESS(Code = set_vmcs(Vmcs.Reference.AlignedVirtualAddr)))
+	{
+		DbgPrintEx(0, 0, "Failed to set VMCS with code %i\n", Code);
+		DeallocateAllDriverMemory();
+		disable_vmx();
+		return 0;
+	}
+
+	// attempt to remove the vmcs (free it from intel)
+	if (!ASM_SUCCESS(Code = remove_vmcs(Vmcs.Reference.AlignedVirtualAddr)))
+	{
+		DbgPrintEx(0, 0, "Failed to remove vmcs with code %i\n", Code);
+		DeallocateAllDriverMemory();
+		disable_vmx();
+		return 0;
+	}
+
+	// vmx successful
 	disable_vmx();
 	DbgPrintEx(0, 0, "Vmx Operation successfully cycled through\n");
-	MmFreeContiguousMemory(VmxOnRegion.VirtualAddress);
-	ExFreePool(VmxOnRegion.Reference.VirtualAddress);
+	DeallocateAllDriverMemory();
 	return 0;
 }
