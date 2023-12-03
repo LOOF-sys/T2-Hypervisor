@@ -601,6 +601,12 @@ typedef struct PENDING_DEBUG_EXCEPTIONS
 	uint64_t Reserved3 : 16;
 };
 
+typedef struct GUEST_INTERRUPT_STATUS
+{
+	uint8_t RequestingVirtualMemory;
+	uint8_t ServiceingVirtualMemory;
+};
+
 typedef struct VM_CONTROL_STRUCTURE
 {
 	uint32_t RevisionId : 31;
@@ -704,6 +710,8 @@ typedef struct VM_CONTROL_STRUCTURE
 		uint64_t PDPTE1;
 		uint64_t PDPTE2;
 		uint64_t PDPTE3;
+		GUEST_INTERRUPT_STATUS GuestInterruptStatus;
+		uint16_t PMLIndex;
 	} GuestStateArea;
 	struct
 	{
