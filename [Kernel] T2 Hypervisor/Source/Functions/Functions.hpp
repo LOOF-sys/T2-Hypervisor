@@ -17,33 +17,6 @@ typedef long long int64_t;
 #define CPP_COMPATABILITY
 #endif
 
-typedef struct DETAILED_MEMORY
-{
-	PVOID VirtualAddress; // used for deallocation to have to specific address allocated
-	PVOID PhysicalAddress;
-	PVOID AlignedVirtualAddr; // this is what will be used for read/write operations
-	PVOID AlignedPhysicalAddr;
-	struct
-	{	// this is for a page that is a pointer to the main page (ie a &Reference) but its easier to use with intel
-		PVOID VirtualAddress; // used for deallocation to have to specific address allocated
-		PVOID PhysicalAddress;
-		PVOID AlignedVirtualAddr; // this is what will be used for read/write operations
-		PVOID AlignedPhysicalAddr;
-	} Reference;
-} *PDETAILED_MEMORY;
-
-enum ADDRESS_TYPE
-{
-	AT_VIRTUAL,
-	AT_PHYSICAL
-};
-
-typedef struct INITALIZE_WITH_REFERENCE
-{
-	bool Enabled;
-	ADDRESS_TYPE AddressType;
-} *PINITALIZE_WITH_REFERENCE;
-
 namespace Functions
 {
 	// asm functions

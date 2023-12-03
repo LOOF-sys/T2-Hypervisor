@@ -5,33 +5,6 @@
 #define DriverDirectoryW(drivername) L"\\SystemRoot\\System32\\drivers\\"##drivername
 #define InitalizeReferenceInDetailedMemory(Target, DetailedMemory) Target.Reference.VirtualAddress = DetailedMemory.VirtualAddress; Target.Reference.PhysicalAddress = DetailedMemory.PhysicalAddress; Target.Reference.AlignedVirtualAddr = DetailedMemory.AlignedVirtualAddr; Target.Reference.AlignedPhysicalAddr = DetailedMemory.AlignedPhysicalAddr
 
-typedef struct DETAILED_MEMORY
-{
-	PVOID VirtualAddress; // used for deallocation to have to specific address allocated
-	PVOID PhysicalAddress;
-	PVOID AlignedVirtualAddr; // this is what will be used for read/write operations
-	PVOID AlignedPhysicalAddr;
-	struct
-	{	// this is for a page that is a pointer to the main page (ie a &Reference) but its easier to use with intel
-		PVOID VirtualAddress; // used for deallocation to have to specific address allocated
-		PVOID PhysicalAddress;
-		PVOID AlignedVirtualAddr; // this is what will be used for read/write operations
-		PVOID AlignedPhysicalAddr;
-	} Reference;
-} *PDETAILED_MEMORY;
-
-enum ADDRESS_TYPE
-{
-	AT_VIRTUAL,
-	AT_PHYSICAL
-};
-
-typedef struct INITALIZE_WITH_REFERENCE
-{
-	bool Enabled;
-	ADDRESS_TYPE AddressType;
-} *PINITALIZE_WITH_REFERENCE;
-
 constexpr uint64_t GlobalMemoryTablesSize = sizeof(PVOID) * 4096;
 uint64_t GlobalPoolsTableIndex = 0;
 uint64_t GlobalContiguousMemoryTableIndex = 0;
@@ -70,7 +43,6 @@ namespace Functions
 
 	void DeallocateAllDriverMemory()
 	{
-		// crashes here
 		for (uint64_t i = (GlobalPoolsTableIndex - 1); i > 0; i--)
 		{
 			if (i > GlobalPoolsTableIndex) break;

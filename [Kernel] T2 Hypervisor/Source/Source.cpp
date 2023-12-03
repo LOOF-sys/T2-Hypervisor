@@ -60,10 +60,12 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 		return 0;
 	}
 
+	auto VMControlStructure = (PVM_CONTROL_STRUCTURE)Vmcs.AlignedVirtualAddr;
+
 	// attempt to remove the vmcs (free it from intel)
 	if (!ASM_SUCCESS(Code = remove_vmcs(Vmcs.Reference.AlignedVirtualAddr)))
 	{
-		DbgPrintEx(0, 0, "Failed to remove vmcs with code %i\n", Code);
+		DbgPrintEx(0, 0, "(vmclear) VMCS Error Caught: %i\n", VMControlStructure->VmcsAbortIndicator);
 		DeallocateAllDriverMemory();
 		disable_vmx();
 		return 0;

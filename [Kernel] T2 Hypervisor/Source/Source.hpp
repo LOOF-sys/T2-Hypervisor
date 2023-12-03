@@ -549,3 +549,164 @@ typedef struct _IMAGE_NT_HEADERS
 	IMAGE_FILE_HEADER FileHeader;
 	IMAGE_OPTIONAL_HEADER32 OptionalHeader;
 } IMAGE_NT_HEADERS;
+
+typedef struct DETAILED_MEMORY
+{
+	PVOID VirtualAddress; // used for deallocation to have to specific address allocated
+	PVOID PhysicalAddress;
+	PVOID AlignedVirtualAddr; // this is what will be used for read/write operations
+	PVOID AlignedPhysicalAddr;
+	struct
+	{	// this is for a page that is a pointer to the main page (ie a &Reference) but its easier to use with intel
+		PVOID VirtualAddress; // used for deallocation to have to specific address allocated
+		PVOID PhysicalAddress;
+		PVOID AlignedVirtualAddr; // this is what will be used for read/write operations
+		PVOID AlignedPhysicalAddr;
+	} Reference;
+} *PDETAILED_MEMORY;
+
+enum ADDRESS_TYPE
+{
+	AT_VIRTUAL,
+	AT_PHYSICAL
+};
+
+typedef struct INITALIZE_WITH_REFERENCE
+{
+	bool Enabled;
+	ADDRESS_TYPE AddressType;
+} *PINITALIZE_WITH_REFERENCE;
+
+typedef struct INTERRUPTIBILITY_STATE
+{
+	uint32_t BlockingBySti : 1;
+	uint32_t BlockingByMovSS : 1;
+	uint32_t BlockingBySMI : 1;
+	uint32_t BlockingByNMI : 1;
+	uint32_t EnclaveInterruption : 1;
+	uint32_t Reserved : 27; // remaining bits
+};
+
+typedef struct PENDING_DEBUG_EXCEPTIONS
+{
+	uint64_t Breakpoint0 : 1; // corresponds to B0
+	uint64_t Breakpoint1 : 1;
+	uint64_t Breakpoint2 : 1;
+	uint64_t Breakpoint3 : 1;
+	uint64_t Reserved1 : 8;
+	uint64_t BreakpointEnabled : 1;
+	uint64_t DebugExceptionBySingleStep : 1;
+	uint64_t Reserved2 : 1;
+	uint64_t RestrictedTransactionalMemoryException : 1;
+	uint64_t Reserved3 : 16;
+};
+
+typedef struct VM_CONTROL_STRUCTURE
+{
+	uint32_t RevisionId : 31;
+	uint32_t Reserved : 1;
+	uint32_t VmcsAbortIndicator;
+	struct
+	{
+		uint64_t CR0;
+		uint64_t CR3;
+		uint64_t CR4;
+		uint64_t DR7;
+		uint64_t RSP;
+		uint64_t RIP;
+		uint64_t RFLAGS;
+		struct
+		{
+			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+		} CS;
+		struct
+		{
+			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+		} SS;
+		struct
+		{
+			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+		} DS;
+		struct
+		{
+			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+		} ES;
+		struct
+		{
+			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+		} FS;
+		struct
+		{
+			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+		} GS;
+		struct
+		{
+			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+		} LDTR;
+		struct
+		{
+			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+		} TR;
+		struct
+		{
+			uint64_t BaseAddress;
+			uint32_t Limit;
+		} GDTR;
+		struct
+		{
+			uint64_t BaseAddress;
+			uint32_t Limit;
+		} IDTR;
+		uint64_t IA32_DEBUGCTL;
+		uint32_t IA32_SYSENTER_CS;
+		uint64_t IA32_SYSENTER_ESP;
+		uint64_t IA32_PERF_GLOBAL_CTRL;
+		uint64_t IA32_PAT;
+		uint64_t IA32_EFER;
+		uint64_t IA32_BNDCFGS;
+		uint64_t IA32_RTIT_CTL;
+		uint64_t IA32_LBR_CTL;
+		uint64_t IA32_S_CET;
+		uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
+		uint64_t IA32_PKRS;
+		uint64_t SSP; // shadow stack pointer (1 setting of PKRS)
+		uint32_t SMBASE; // base of SMRAM image
+		uint32_t ActivityState;
+		INTERRUPTIBILITY_STATE InterruptibilityState;
+		PENDING_DEBUG_EXCEPTIONS PendingDebugExceptions;
+		uint64_t VMCSLinkPointer;
+		uint32_t VMXPreEmptionTimer;
+		uint64_t PDPTE0;
+		uint64_t PDPTE1;
+		uint64_t PDPTE2;
+		uint64_t PDPTE3;
+	} GuestStateArea;
+	struct
+	{
+
+	} HostStateArea;
+} *PVM_CONTROL_STRUCTURE;
