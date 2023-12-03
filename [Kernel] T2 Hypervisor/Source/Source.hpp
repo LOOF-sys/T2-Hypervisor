@@ -654,6 +654,7 @@ typedef struct VM_CONTROL_STRUCTURE
 		uint64_t IA32_DEBUGCTL;
 		uint32_t IA32_SYSENTER_CS;
 		uint64_t IA32_SYSENTER_ESP;
+		uint64_t IA32_SYSENTER_EIP;
 		uint64_t IA32_PERF_GLOBAL_CTRL;
 		uint64_t IA32_PAT;
 		uint64_t IA32_EFER;
@@ -679,6 +680,36 @@ typedef struct VM_CONTROL_STRUCTURE
 	} GuestStateArea;
 	struct
 	{
-
+		uint64_t CR0;
+		uint64_t CR3;
+		uint64_t CR4;
+		uint64_t RSP;
+		uint64_t RIP;
+		uint16_t CS;
+		uint16_t SS;
+		uint16_t DS;
+		uint16_t ES;
+		uint16_t FS;
+		uint16_t GS;
+		uint16_t TR;
+		uint64_t FSBaseAddress;
+		uint64_t GSBaseAddress;
+		uint64_t TRBaseAddress;
+		uint64_t GDTRBaseAddress;
+		uint64_t IDTRBaseAddress;
+		uint32_t IA32_SYSENTER_CS;
+		uint64_t IA32_SYSENTER_ESP;
+		uint64_t IA32_SYSENTER_EIP;
+		uint64_t IA32_PERF_GLOBAL_CTRL;
+		uint64_t IA32_PAT;
+		uint64_t IA32_EFER;
+		uint64_t IA32_S_CET;
+		uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
+		uint64_t IA32_PKRS;
+		uint64_t SSP; // shadow stack pointer
 	} HostStateArea;
+	struct
+	{
+		
+	} VmExectionControlFields;
 } *PVM_CONTROL_STRUCTURE;
