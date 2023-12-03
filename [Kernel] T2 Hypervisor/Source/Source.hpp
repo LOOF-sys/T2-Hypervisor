@@ -607,6 +607,26 @@ typedef struct GUEST_INTERRUPT_STATUS
 	uint8_t ServiceingVirtualMemory;
 };
 
+typedef struct GDT_SEGMENT_REGISTER // a segment register thats linked to the GDT (its descriptor is located in GDT so its derived from GDT)
+{
+	uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+	uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+	uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+	uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+};
+
+typedef struct GLOBAL_DESCRIPTOR_TABLE_REGISTER
+{
+	uint64_t BaseAddress;
+	uint32_t Limit;
+};
+
+typedef struct INTERRUPT_DESCRIPTOR_TABLE_REGISTER
+{
+	uint64_t BaseAddress;
+	uint32_t Limit;
+};
+
 typedef struct VM_CONTROL_STRUCTURE
 {
 	uint32_t RevisionId : 31;
@@ -621,72 +641,16 @@ typedef struct VM_CONTROL_STRUCTURE
 		uint64_t RSP;
 		uint64_t RIP;
 		uint64_t RFLAGS;
-		struct
-		{
-			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
-			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-		} CS;
-		struct
-		{
-			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
-			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-		} SS;
-		struct
-		{
-			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
-			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-		} DS;
-		struct
-		{
-			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
-			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-		} ES;
-		struct
-		{
-			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
-			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-		} FS;
-		struct
-		{
-			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
-			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-		} GS;
-		struct
-		{
-			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
-			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-		} LDTR;
-		struct
-		{
-			uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
-			uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-			uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
-		} TR;
-		struct
-		{
-			uint64_t BaseAddress;
-			uint32_t Limit;
-		} GDTR;
-		struct
-		{
-			uint64_t BaseAddress;
-			uint32_t Limit;
-		} IDTR;
+		GDT_SEGMENT_REGISTER CS;
+		GDT_SEGMENT_REGISTER SS;
+		GDT_SEGMENT_REGISTER DS;
+		GDT_SEGMENT_REGISTER ES;
+		GDT_SEGMENT_REGISTER FS;
+		GDT_SEGMENT_REGISTER GS;
+		GDT_SEGMENT_REGISTER LDTR;
+		GDT_SEGMENT_REGISTER TR;
+		GLOBAL_DESCRIPTOR_TABLE_REGISTER GDTR;
+		INTERRUPT_DESCRIPTOR_TABLE_REGISTER IDTR;
 		uint64_t IA32_DEBUGCTL;
 		uint32_t IA32_SYSENTER_CS;
 		uint64_t IA32_SYSENTER_ESP;

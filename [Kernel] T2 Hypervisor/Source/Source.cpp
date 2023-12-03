@@ -59,6 +59,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 		disable_vmx();
 		return 0;
 	}
+
 	auto VMControlStructure = (PVM_CONTROL_STRUCTURE)Vmcs.AlignedVirtualAddr;
 
 	// attempt to remove the vmcs (free it from intel)
