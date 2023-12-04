@@ -838,7 +838,14 @@ typedef struct VM_CONTROL_STRUCTURE
 		PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExecutionControls;
 		SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS SecondaryProcessorBasedVmExecutionControls;
 		TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS TeritaryProcessorBasedVmExecutionControls;
-		uint32_t ExceptionBitmap;
+		EXCEPTION_BITMAP ExceptionBitmap;
+		uint64_t TSCOffset;
+		uint64_t TSCMultiplier;
+		uint64_t CR0GuestHostMask;
+		uint64_t CR4GuestHostMask;
+		uint64_t CR0ReadShadow;
+		uint64_t CR4ReadShadow;
+		uint64_t 
 	} VmExectionControlFields;
 	struct
 	{
