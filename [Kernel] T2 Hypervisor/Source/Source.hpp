@@ -627,6 +627,130 @@ typedef struct INTERRUPT_DESCRIPTOR_TABLE_REGISTER
 	uint32_t Limit;
 };
 
+typedef struct PIN_BASED_VM_EXECUTION_CONTROLS
+{
+	uint32_t ExternalInterruptHandling : 1;
+	uint32_t Reserved1 : 2;
+	uint32_t NMIExiting : 1;
+	uint32_t Reserved2 : 1;
+	uint32_t VirtualNMIs : 1;
+	uint32_t ActivateVMXPreEmptionTimer : 1;
+	uint32_t ProcessPostedInterrupts : 1;
+	uint32_t Reserved3 : 24;
+};
+
+typedef struct PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+{
+	uint32_t Reserved1 : 2;
+	uint32_t InterruptWindowExiting : 1;
+	uint32_t UseTSCOffsetting : 1; // used to spoof TIME_STAMP_COUNTER MSR
+	uint32_t Reserved2 : 3;
+	uint32_t HLTExiting : 1;
+	uint32_t Reserved3 : 1;
+	uint32_t INVLPGExiting : 1;
+	uint32_t MWAITExiting : 1;
+	uint32_t RDPMCExiting : 1;
+	uint32_t RDTSCExiting : 1;
+	uint32_t Reserved4 : 2;
+	uint32_t CR3LoadExiting : 1;
+	uint32_t CR3StoreExiting : 1;
+	uint32_t ActivateTeritaryControls : 1;
+	uint32_t Reserved5 : 1;
+	uint32_t CR8LoadExiting : 1;
+	uint32_t CR8StoreExiting : 1;
+	uint32_t UseTPRShadowing : 1;
+	uint32_t NMIWindowExiting : 1;
+	uint32_t MovDebugRegisterExiting : 1;
+	uint32_t UnconditionalIOExiting : 1;
+	uint32_t UseIOBitmaps : 1;
+	uint32_t Reserved6 : 1;
+	uint32_t MonitorTrapFlag : 1;
+	uint32_t UseMSRBitmaps : 1;
+	uint32_t MonitorExiting : 1;
+	uint32_t PauseExiting : 1;
+	uint32_t ActivateSecondaryControls : 1;
+};
+
+typedef struct SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+{
+	uint32_t VirtualizeAPICAccesses : 1;
+	uint32_t EnableEPT : 1;
+	uint32_t DescriptorTableExiting : 1;
+	uint32_t EnableRDTSCP : 1;
+	uint32_t VirtualizeX2APICMode : 1;
+	uint32_t EnableVPID : 1;
+	uint32_t WBINVDExiting : 1;
+	uint32_t UnrestrictedGuest : 1;
+	uint32_t APICRegisterVirtualization : 1;
+	uint32_t VirtualInterruptDelivery : 1;
+	uint32_t PauseLoopExiting : 1;
+	uint32_t RDRANDExiting : 1;
+	uint32_t EnableINVPCID : 1;
+	uint32_t EnableVMFunctions : 1;
+	uint32_t VMCSShadowing : 1;
+	uint32_t EnableENCLSExiting : 1;
+	uint32_t RDSEEDExiting : 1;
+	uint32_t EnablePageModificationLog : 1;
+	uint32_t EPTVirtualizationExceptions : 1; // probably best to keep this off
+	uint32_t ConcelVMXFromProcessorTrace : 1; // probably best to turn this on
+	uint32_t EnableXSAVESAndXRSTORS : 1;
+	uint32_t PASIDTranslation : 1;
+	uint32_t ModeBasedExecuteControlForEPT : 1;
+	uint32_t SubpageWritePermissionForEPT : 1;
+	uint32_t IntelProcessorTraceUsesGuestPhysicalAddresses : 1;
+	uint32_t UseTSCScaling : 1;
+	uint32_t EnableUserPauseAndWait : 1;
+	uint32_t EnablePConfig : 1;
+	uint32_t ENCLVExiting : 1;
+	uint32_t Reserved : 3;
+};
+
+typedef struct TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+{
+	uint32_t LoadIWKeyExiting : 1;
+	uint32_t EnableHLAT : 1;
+	uint32_t EPTPageWritingControl : 1;
+	uint32_t GuestPagingVerification : 1;
+	uint32_t IPITranslation : 1;
+	uint32_t Reserved : 27;
+};
+
+typedef struct EXCEPTION_BITMAP
+{
+	uint32_t Vector0 : 1;
+	uint32_t Vector1 : 1;
+	uint32_t Vector2 : 1;
+	uint32_t Vector3 : 1;
+	uint32_t Vector4 : 1;
+	uint32_t Vector5 : 1;
+	uint32_t Vector6 : 1;
+	uint32_t Vector7 : 1;
+	uint32_t Vector8 : 1;
+	uint32_t Vector9 : 1;
+	uint32_t Vector10 : 1;
+	uint32_t Vector11 : 1;
+	uint32_t Vector12 : 1;
+	uint32_t Vector13 : 1;
+	uint32_t Vector14 : 1;
+	uint32_t Vector15 : 1;
+	uint32_t Vector16 : 1;
+	uint32_t Vector17 : 1;
+	uint32_t Vector18 : 1;
+	uint32_t Vector19 : 1;
+	uint32_t Vector20 : 1;
+	uint32_t Vector21 : 1;
+	uint32_t Vector22 : 1;
+	uint32_t Vector23 : 1;
+	uint32_t Vector24 : 1;
+	uint32_t Vector25 : 1;
+	uint32_t Vector26 : 1;
+	uint32_t Vector27 : 1;
+	uint32_t Vector28 : 1;
+	uint32_t Vector29 : 1;
+	uint32_t Vector30 : 1;
+	uint32_t Vector31 : 1;
+};
+
 typedef struct VM_CONTROL_STRUCTURE
 {
 	uint32_t RevisionId : 31;
@@ -710,6 +834,22 @@ typedef struct VM_CONTROL_STRUCTURE
 	} HostStateArea;
 	struct
 	{
-		
+		PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls;
+		PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExecutionControls;
+		SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS SecondaryProcessorBasedVmExecutionControls;
+		TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS TeritaryProcessorBasedVmExecutionControls;
+		uint32_t ExceptionBitmap;
 	} VmExectionControlFields;
+	struct
+	{
+
+	} VmExitControlFields;
+	struct
+	{
+
+	} VmEntryControlFields;
+	struct
+	{
+
+	} VmExitInformationFields;
 } *PVM_CONTROL_STRUCTURE;
