@@ -751,6 +751,44 @@ typedef struct EXCEPTION_BITMAP
 	uint32_t Vector31 : 1;
 };
 
+typedef struct TPR_THRESHOLD
+{
+	uint32_t Threshold : 3;
+	uint32_t Value : 3;
+	uint32_t Reserved : 26;
+};
+
+typedef struct EOI_EXIT_BITMAP
+{
+	uint64_t EOIExit0;
+	uint64_t EOIExit1;
+	uint64_t EOIExit2;
+	uint64_t EOIExit3;
+};
+
+typedef struct POSTED_INTERRUPT_NOTIFICATION_VECTOR
+{
+	uint8_t InterruptVector;
+	uint8_t Reserved;
+};
+
+typedef struct MSR_BITMAPS // indexes are per bit, allowing an insane amount
+{
+	uint64_t ReadBitmapLowMsrs; // (MSR Bitmap BaseAddress), MSR Values checked for this value: 0000 - 1FFF
+	uint64_t ReadBitmapHighMsrs; // (MSR Bitmap BaseAddress + 1024), MSRS Values checked for this value: C0000000 - C0001FFF
+	uint64_t WriteBitmapLowMsrs; // (MSR Bitmap BaseAddress + 2048), MSR Values checked for this value: 0000 - 1FFF
+	uint64_t WriteBitmapHighMsrs; // (MSR Bitmap BaseAddress + 3072), MSRS Values checked for this value: C0000000 - C0001FFF
+};
+
+typedef struct EXTENDEND_PAGE_TABLE_POINTER
+{
+	uint64_t EPTPagingStructureMemoryType : 3;
+	uint64_t EPTPageWalklength : 2; // minus 1 the real value of the page walk length = this value
+	uint64_t AccessedAndDirtyFlags : 1;
+	uint64_t Reserved1 : 4;
+	uint64_t EPT_PML4TableAndReservedBits : 54; // the physical address width is determined by cpuid but can MAX OUT at 52, this contains the physical address of the EPT PML4 Table and all bits beyond the physical addr width are reserved
+};
+
 typedef struct VM_CONTROL_STRUCTURE
 {
 	uint32_t RevisionId : 31;
@@ -845,7 +883,22 @@ typedef struct VM_CONTROL_STRUCTURE
 		uint64_t CR4GuestHostMask;
 		uint64_t CR0ReadShadow;
 		uint64_t CR4ReadShadow;
-		uint64_t 
+		uint64_t CR3TargetValue1;
+		uint64_t CR3TargetValue2;
+		uint64_t CR3TargetValue3;
+		uint64_t CR3TargetValue4;
+		uint64_t CR3TargetCount;
+		uint64_t APICAccessAddress;
+		uint64_t VirtualAPICAddress;
+		TPR_THRESHOLD TPRThreshold;
+		EOI_EXIT_BITMAP EOIExitBitmap;
+		POSTED_INTERRUPT_NOTIFICATION_VECTOR PostedInterruptNotificationVector;
+		uint64_t PostedInterruptDescriptorPhysicalAddress;
+		uint64_t PostedInterruptDescriptorPointerTablePhysicalAddress;
+		uint16_t LastPostedInterruptDescriptorPointerIndex; // contains the index of the last entry in the PID Table
+		MSR_BITMAPS MsrsBitmap;
+		uint64_t ExecutiveVMCSPointer; // used in SMM interrupts & SMM, SMM Vm exits also use this field
+		EXTENDEND_PAGE_TABLE_POINTER ExtendedPageTablePointer; // base address of EPT PML4 Table (and some other bits for info)
 	} VmExectionControlFields;
 	struct
 	{

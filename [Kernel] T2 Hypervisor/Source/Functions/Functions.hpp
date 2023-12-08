@@ -28,6 +28,7 @@ namespace Functions
 	extern "C" bool start_vm();
 	extern "C" uint64_t readvmxbasic();
 	extern "C" void disable_vmx();
+	extern "C" uint8_t getphysicaladdresswidth();
 	void DeallocateAllDriverMemory();
 	bool InitalizeGlobalMemoryTables();
 	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });

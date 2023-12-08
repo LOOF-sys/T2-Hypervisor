@@ -75,6 +75,13 @@ mov rax, rbx
 ret
 set_vmcs endp
 
+getphysicaladdresswidth proc
+mov rax, 80000008h
+cpuid
+and rax, 0FFh
+ret
+getphysicaladdresswidth endp
+
 get_vmcs proc
 sub rsp, 8
 vmptrst qword ptr [rsp]

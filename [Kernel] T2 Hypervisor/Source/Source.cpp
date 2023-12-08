@@ -2,15 +2,25 @@
 #include "Functions/Functions.hpp"
 using namespace Functions;
 
+#define TEST_MODE 0
 void DriverUnload(PDRIVER_OBJECT DriverObject)
 {
 	DbgPrintEx(0, 0, "Driver unloaded\n");
+}
+
+void ExecuteTestMode()
+{
+	DbgPrintEx(0, 0, "Physical Address Width in bits: %llu\n", getphysicaladdresswidth());
 }
 
 // first 2 parameters will be ignored as this driver is going to be manual mapped
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
 	if (DriverObject) DriverObject->DriverUnload = DriverUnload;
+#if (TEST_MODE)
+	ExecuteTestMode();
+	return 0;
+#endif
 	if (!InitalizeGlobalMemoryTables())
 	{
 		DbgPrintEx(0, 0, "Memory Tables could not be created\n");
@@ -61,6 +71,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 	}
 
 	auto VMControlStructure = (PVM_CONTROL_STRUCTURE)Vmcs.AlignedVirtualAddr;
+
 
 	// attempt to remove the vmcs (free it from intel)
 	if (!ASM_SUCCESS(Code = remove_vmcs(Vmcs.Reference.AlignedVirtualAddr)))

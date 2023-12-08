@@ -63,7 +63,7 @@ ret
 readvmxbasic endp
 
 set_vmcs proc
-vmptrld qword ptr [r8] ; for some reason keeps throwing #UD
+vmptrld qword ptr [rcx] ; for some reason keeps throwing #UD
 mov rbx, 1
 jb fail
 mov rbx, 2
@@ -74,6 +74,12 @@ fail:
 mov rax, rbx
 ret
 set_vmcs endp
+
+getphysicaladdresswidth proc
+mov rax, 80000008h
+cpuid
+ret
+getphysicaladdresswidth endp
 
 get_vmcs proc
 sub rsp, 8
