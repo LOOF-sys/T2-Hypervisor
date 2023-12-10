@@ -7,6 +7,8 @@
 
 #define ArraySize(array) (sizeof(array) / sizeof(array[0]))
 #define PAGE_SIZE 0x1000
+#define ServicesDirectoryA(drivername) "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\"##drivername
+#define ServicesDirectoryW(drivername) L"\\Registry\\Machine\\System\\CurrentControlSet\\Services\\"##drivername
 #define DriverDirectory(drivername) "\\SystemRoot\\System32\\drivers\\"##drivername
 #define DriverDirectoryA(drivername) "\\SystemRoot\\System32\\drivers\\"##drivername
 #define DriverDirectoryW(drivername) L"\\SystemRoot\\System32\\drivers\\"##drivername
@@ -23,6 +25,9 @@
 #define NULLSPACE
 #define NPTR nullptr
 #define ASM_SUCCESS(value) (!(value))
+#define SERVICE_NAME "Hypervisor"
+#define SERVICE_NAMEA "Hypervisor"
+#define SERVICE_NAMEW L"Hypervisor"
 
 #if (!defined CPP_COMPATABILITY)
 typedef unsigned char uint8_t;
@@ -899,6 +904,7 @@ typedef struct VM_CONTROL_STRUCTURE
 		MSR_BITMAPS MsrsBitmap;
 		uint64_t ExecutiveVMCSPointer; // used in SMM interrupts & SMM, SMM Vm exits also use this field
 		EXTENDEND_PAGE_TABLE_POINTER ExtendedPageTablePointer; // base address of EPT PML4 Table (and some other bits for info)
+		uint16_t VirtualProcessorIdentifier;
 	} VmExectionControlFields;
 	struct
 	{

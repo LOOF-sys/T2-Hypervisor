@@ -27,6 +27,10 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 		return 0;
 	}
 
+	// for some reason the RegisterPath parameter of the driver is just blank, so we need to get the path manually
+	UNICODE_STRING DriverRegistryPath = {};
+	RtlInitUnicodeString(&DriverRegistryPath, ServicesDirectoryW(SERVICE_NAME));
+
 	// create physical address space of vmxon region and retrieve its virtual
 	DETAILED_MEMORY VmxOnRegion = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL });
 	if (!VmxOnRegion.VirtualAddress || !VmxOnRegion.PhysicalAddress || !VmxOnRegion.Reference.VirtualAddress)
@@ -71,7 +75,6 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 	}
 
 	auto VMControlStructure = (PVM_CONTROL_STRUCTURE)Vmcs.AlignedVirtualAddr;
-
 
 	// attempt to remove the vmcs (free it from intel)
 	if (!ASM_SUCCESS(Code = remove_vmcs(Vmcs.Reference.AlignedVirtualAddr)))

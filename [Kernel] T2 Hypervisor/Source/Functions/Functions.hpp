@@ -29,8 +29,13 @@ namespace Functions
 	extern "C" uint64_t readvmxbasic();
 	extern "C" void disable_vmx();
 	extern "C" uint8_t getphysicaladdresswidth();
+	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
+	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
+	uintptr_t wstrlen(wchar_t* string);
+	uintptr_t strlen(const char* string);
 	void DeallocateAllDriverMemory();
 	bool InitalizeGlobalMemoryTables();
+	PVOID AllocateMemory(POOL_TYPE AllocationProtect, uint64_t Size);
 	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });
 	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });
 	PVOID GetPhysicalAddressFromVirtual(PVOID VirtualAddress);

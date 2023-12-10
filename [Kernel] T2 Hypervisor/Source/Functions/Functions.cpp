@@ -60,6 +60,37 @@ namespace Functions
 		ExFreePool(GlobalPoolsTable); // reason we only free this one is because this is the base page (both tables are linked to the same page)
 	}
 
+	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length)
+	{
+		for (uint64_t i = 0; i < length; i++) Destination[i] = Source[i];
+	}
+
+	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length)
+	{
+		for (uint64_t i = 0; i < length; i++) Source[i] = (Destination[i] << 8);
+	}
+
+	uintptr_t wstrlen(wchar_t* string)
+	{
+		for (uint64_t i = 0; i < 0x10000; i++) if (!string[i]) return i;
+		return 0x10000;
+	}
+
+	uintptr_t strlen(const char* string)
+	{
+		for (uint64_t i = 0; i < 0x10000; i++) if (!string[i]) return i;
+		return 0x10000;
+	}
+
+	PVOID AllocateMemory(POOL_TYPE AllocationProtect, uint64_t Size)
+	{
+		PVOID Address = ExAllocatePool(AllocationProtect, Size);
+		if (!Address) return nullptr;
+		RtlZeroMemory(Address, Size);
+		RegisterMemoryPool(Address);
+		return Address;
+	}
+
 	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo, INITALIZE_WITH_REFERENCE InitalizeWithReference)
 	{
 		PVOID Address = ExAllocatePool(AllocationProtect, Size + AlignTo);
