@@ -800,10 +800,58 @@ typedef struct VM_FUNCTION_CONTROLS
 	uint64_t Reserved : 63; // bruh lol
 };
 
-typedef struct CONTROLS_FOR_VIRTUALIZATION_EXCEPTION
+typedef struct CONTROLS_FOR_VIRTUALIZATION_EXCEPTIONS
 {
 	uint64_t VirtualilizationExceptionInformationAddress; // EPT Violation physical address 
 	uint16_t EPTPTableIndex; // not fully sure if this field is used by something to actually index into the EPTPTable outside of exception shit
+};
+
+typedef struct SUB_PAGE_PERMISSION_TABLE_POINTER
+{
+	uint64_t Reserved : 12;
+	uint64_t PhysicalAddressOfRootSSPTableAndReservedBits : 52; // max physical address width then past that is all reserved bits
+};
+
+typedef struct HYPERVISOR_MANAGED_LINEAR_ADDRESS_TRANSLATION_POINTER // HLATP
+{
+	uint64_t Reserved1 : 3;
+	uint64_t PageLevelWriteThrough : 1;
+	uint64_t PageLevelCacheDisable : 1;
+	uint64_t Reserved2 : 7;
+	uint64_t GuestPhysicalAddressOfFirstPagingStructureAndReservedBits : 52; // this would be the physical address of the PML4/PML5 Table, all bits passed the physical address width are reserved
+};
+
+typedef struct PASID_TRANSLATIONS
+{
+	uint64_t LowPASIDDirectoryPhysicalAddress;
+	uint64_t HighPasidDirectoryPhysicalAddress;
+};
+
+typedef struct PRIMARY_VM_EXIT_CONTROLS
+{
+	uint32_t Reserved1 : 2;
+	uint32_t SaveDebugControls : 1;
+	uint32_t Reserved2 : 6;
+	uint32_t HostAddressSpaceSize : 1;
+	uint32_t Reserved3 : 2;
+	uint32_t Load_IA32_PERF_GLOBAL_CTRL : 1;
+	uint32_t Reserved4 : 2;
+	uint32_t AcknowledgeInterruptOnExit : 1;
+	uint32_t Reserved5 : 2;
+	uint32_t Save_IA32_PAT : 1;
+	uint32_t Load_IA32_PAT : 1;
+	uint32_t Save_IA32_EFER : 1;
+	uint32_t Load_IA32_EFER : 1;
+	uint32_t SaveVMXpreemptionTimerValue : 1;
+	uint32_t Clear_IA32_BNDCFGS : 1;
+	uint32_t ConcealVMXFromProcessorTrace : 1;
+	uint32_t Clear_IA32_RTIT_CTL : 1;
+	uint32_t Clear_IA32_LBR_CTL : 1;
+	uint32_t Clear_UINV : 1;
+	uint32_t Load_CET_State : 1;
+	uint32_t Load_PKRS : 1;
+	uint32_t Save_IA32_PERF_GLOBAL_CTL : 1;
+	uint32_t ActivateSecondaryControls : 1;
 };
 
 typedef struct VM_CONTROL_STRUCTURE
@@ -929,11 +977,15 @@ typedef struct VM_CONTROL_STRUCTURE
 		uint64_t ENCLVExitingBitmap;
 		uint64_t PCONFIGExitingBitmap;
 		uint64_t PMLAddress; // 4kb aligned (virtual?) address (physical address is not specified so idk) of the Page Modification Log, consiting of 512 entries (4096 / 8)
-		CONTROLS_FOR_VIRTUALIZATION_EXCEPTION ControlsForVirtualizationException;
+		CONTROLS_FOR_VIRTUALIZATION_EXCEPTIONS ControlsForVirtualizationExceptions;
+		uint64_t XSSExitingBitmap;
+		SUB_PAGE_PERMISSION_TABLE_POINTER SubPagePermissionTablePointer;
+		HYPERVISOR_MANAGED_LINEAR_ADDRESS_TRANSLATION_POINTER HypervisorManagedLinearAddressTranslationPointer;
+		PASID_TRANSLATIONS PASIDTranslations;
 	} VmExectionControlFields;
 	struct
 	{
-
+		PRIMARY_VM_EXIT_CONTROLS PrimaryVmExitControls;
 	} VmExitControlFields;
 	struct
 	{
