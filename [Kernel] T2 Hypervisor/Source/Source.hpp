@@ -794,6 +794,18 @@ typedef struct EXTENDEND_PAGE_TABLE_POINTER
 	uint64_t EPT_PML4TableAndReservedBits : 54; // the physical address width is determined by cpuid but can MAX OUT at 52, this contains the physical address of the EPT PML4 Table and all bits beyond the physical addr width are reserved
 };
 
+typedef struct VM_FUNCTION_CONTROLS
+{
+	uint64_t EPTPSwitching : 1;
+	uint64_t Reserved : 63; // bruh lol
+};
+
+typedef struct CONTROLS_FOR_VIRTUALIZATION_EXCEPTION
+{
+	uint64_t VirtualilizationExceptionInformationAddress; // EPT Violation physical address 
+	uint16_t EPTPTableIndex; // not fully sure if this field is used by something to actually index into the EPTPTable outside of exception shit
+};
+
 typedef struct VM_CONTROL_STRUCTURE
 {
 	uint32_t RevisionId : 31;
@@ -904,7 +916,20 @@ typedef struct VM_CONTROL_STRUCTURE
 		MSR_BITMAPS MsrsBitmap;
 		uint64_t ExecutiveVMCSPointer; // used in SMM interrupts & SMM, SMM Vm exits also use this field
 		EXTENDEND_PAGE_TABLE_POINTER ExtendedPageTablePointer; // base address of EPT PML4 Table (and some other bits for info)
+
+		// === past this point most of the fields i have zero clue about, just copying the format atp === //
 		uint16_t VirtualProcessorIdentifier;
+		uint32_t PLEGap;
+		uint32_t PLEWindow;
+		VM_FUNCTION_CONTROLS VmFunctionControls;
+		uint64_t EPTPTable; // address pointing to a single page containing 512 pointers (4096 / 8) that are all Extended Page Table Pointer's
+		uint64_t VMREADBitmapPhysicalAddress; // points to a page
+		uint64_t VMWRITEBitmapPhysicalAddress; // points to a page
+		uint64_t ENCLSExitingBitmap;
+		uint64_t ENCLVExitingBitmap;
+		uint64_t PCONFIGExitingBitmap;
+		uint64_t PMLAddress; // 4kb aligned (virtual?) address (physical address is not specified so idk) of the Page Modification Log, consiting of 512 entries (4096 / 8)
+		CONTROLS_FOR_VIRTUALIZATION_EXCEPTION ControlsForVirtualizationException;
 	} VmExectionControlFields;
 	struct
 	{
