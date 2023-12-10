@@ -854,6 +854,18 @@ typedef struct PRIMARY_VM_EXIT_CONTROLS
 	uint32_t ActivateSecondaryControls : 1;
 };
 
+typedef struct SECONDARY_VM_EXIT_CONTROLS
+{
+	uint64_t Reserved; // intel has nothing defined here
+};
+
+typedef struct MSR_ENTRY
+{
+	uint32_t MSRIndex;
+	uint32_t Reserved;
+	uint64_t MSRData;
+};
+
 typedef struct VM_CONTROL_STRUCTURE
 {
 	uint32_t RevisionId : 31;
@@ -986,6 +998,9 @@ typedef struct VM_CONTROL_STRUCTURE
 	struct
 	{
 		PRIMARY_VM_EXIT_CONTROLS PrimaryVmExitControls;
+		SECONDARY_VM_EXIT_CONTROLS SecondaryVmExitControls;
+		uint32_t VmExitMSRStoreCount;
+		uint64_t VmExitMSRStorePhysicalAddress; // pointer to a 4KB aligned physical address that constitutes 2 pages (512 * 16)
 	} VmExitControlFields;
 	struct
 	{
