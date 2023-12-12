@@ -866,6 +866,27 @@ typedef struct MSR_ENTRY
 	uint64_t MSRData;
 };
 
+typedef struct VM_ENTRY_CONTROLS
+{
+	uint32_t Reserved1 : 2;
+	uint32_t LoadDebugControls : 1;
+	uint32_t Reserved2 : 6;
+	uint32_t EntryToSMM : 1;
+	uint32_t DeactivateDualMonitorTreatment : 1;
+	uint32_t Reserved3 : 1;
+	uint32_t Load_IA32_PERF_GLOBAL_CTRL : 1;
+	uint32_t Load_IA32_PAT : 1;
+	uint32_t Load_IA32_EFER : 1;
+	uint32_t Load_IA32_BNDCFGS : 1;
+	uint32_t ConcealVMXFromProcessorTrace : 1;
+	uint32_t Load_RTIT_CTL : 1;
+	uint32_t Load_UINV : 1;
+	uint32_t Load_CET_State : 1;
+	uint32_t Load_Guest_IA32_LBR_CTL : 1;
+	uint32_t Load_PKRS : 1;
+	uint32_t Reserved4 : 10;
+};
+
 typedef struct VM_CONTROL_STRUCTURE
 {
 	uint32_t RevisionId : 31;
@@ -1001,10 +1022,12 @@ typedef struct VM_CONTROL_STRUCTURE
 		SECONDARY_VM_EXIT_CONTROLS SecondaryVmExitControls;
 		uint32_t VmExitMSRStoreCount;
 		uint64_t VmExitMSRStorePhysicalAddress; // pointer to a 4KB aligned physical address that constitutes 2 pages (512 * 16)
+		uint32_t VmExitMSRLoadCount;
+		uint64_t VmExitMSRLoadPhysicalAddress; // pointer to a 4KB aligned physical address that constitutes 2 pages (512 * 16)
 	} VmExitControlFields;
 	struct
 	{
-
+		VM_ENTRY_CONTROLS VmEntryControls;
 	} VmEntryControlFields;
 	struct
 	{
