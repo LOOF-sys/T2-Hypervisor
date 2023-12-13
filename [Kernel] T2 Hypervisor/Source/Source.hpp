@@ -887,6 +887,15 @@ typedef struct VM_ENTRY_CONTROLS
 	uint32_t Reserved4 : 10;
 };
 
+typedef struct VM_ENTRY_INTERRUPTION_INFORMATION_FIELD
+{
+	uint32_t Reserved1 : 8;
+	uint32_t InterruptionType : 3;
+	uint32_t DeliverErrorCode : 1;
+	uint32_t Reserved2 : 19;
+	uint32_t Valid : 1;
+};
+
 typedef struct VM_CONTROL_STRUCTURE
 {
 	uint32_t RevisionId : 31;
@@ -1028,6 +1037,10 @@ typedef struct VM_CONTROL_STRUCTURE
 	struct
 	{
 		VM_ENTRY_CONTROLS VmEntryControls;
+		uint32_t VmEntryMSRLoadCount;
+		uint64_t VmEntryLoadMSRPhysicalAddress;
+		uint64_t VmEntryInterruptionInformationField;
+
 	} VmEntryControlFields;
 	struct
 	{
