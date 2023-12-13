@@ -74,7 +74,6 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 		return 0;
 	}
 
-	IRP_MJ_DEVICE_CONTROL;
 	auto VMControlStructure = (PVM_CONTROL_STRUCTURE)Vmcs.AlignedVirtualAddr;
 
 	// attempt to remove the vmcs (free it from intel)

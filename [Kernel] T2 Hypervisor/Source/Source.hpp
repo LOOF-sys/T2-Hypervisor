@@ -889,11 +889,20 @@ typedef struct VM_ENTRY_CONTROLS
 
 typedef struct VM_ENTRY_INTERRUPTION_INFORMATION_FIELD
 {
-	uint32_t Reserved1 : 8;
-	uint32_t InterruptionType : 3;
-	uint32_t DeliverErrorCode : 1;
+	uint32_t VectorOfInterruptOrException : 8; // entry thats used in the IDT
+	uint32_t InterruptionType : 3; // usually should be Hardware Breakpoint, cannot be #BP, #OF or #DB
+	uint32_t DeliverErrorCode : 1; // determines if an error code is pushed onto the guest stack (???)
 	uint32_t Reserved2 : 19;
-	uint32_t Valid : 1;
+	uint32_t Valid : 1; // must be set, cleared on every vm exit
+};
+
+typedef struct EXIT_REASON
+{
+	uint32_t BasicExitReason : 16;
+	uint32_t Reserved1 : 1;
+	uint32_t Reserved2 : 10;
+	uint32_t EnclaveModeVMExit : 1;
+	// continue adding fields (not finished)
 };
 
 typedef struct VM_CONTROL_STRUCTURE
@@ -1039,11 +1048,17 @@ typedef struct VM_CONTROL_STRUCTURE
 		VM_ENTRY_CONTROLS VmEntryControls;
 		uint32_t VmEntryMSRLoadCount;
 		uint64_t VmEntryLoadMSRPhysicalAddress;
-		uint64_t VmEntryInterruptionInformationField;
-
+		VM_ENTRY_INTERRUPTION_INFORMATION_FIELD VmEntryInterruptionInformationField;
+		uint32_t VmEntryExceptionErrorCode; // vm entry event-injection error code
+		uint32_t VmEntryInstructionLength; // determine the value of RIP pushed onto the stack (what stack lmfao????)
 	} VmEntryControlFields;
 	struct
 	{
 
 	} VmExitInformationFields;
 } *PVM_CONTROL_STRUCTURE;
+
+__forceinline void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
+{
+
+}
