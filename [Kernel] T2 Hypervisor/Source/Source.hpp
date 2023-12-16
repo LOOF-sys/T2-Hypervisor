@@ -902,7 +902,35 @@ typedef struct EXIT_REASON
 	uint32_t Reserved1 : 1;
 	uint32_t Reserved2 : 10;
 	uint32_t EnclaveModeVMExit : 1;
-	// continue adding fields (not finished)
+	uint32_t PendingMTFExit : 1;
+	uint32_t VmExitFromRootOperation : 1;
+	uint32_t NotCurrentlyDefined : 1;
+	uint32_t VmEntryFailure : 1;
+};
+
+typedef struct VM_EXIT_INTERRUPTION_INFORMATION
+{
+	uint32_t VectorOfInterruptOrException : 8;
+	uint32_t InterruptionType : 3;
+	uint32_t ErrorCodeValid : 1;
+	uint32_t NMIUnblocking : 1;
+	uint32_t Reserved : 19;
+	uint32_t Valid : 1;
+};
+
+typedef struct IDT_VECTORING_INFORMATION
+{
+	uint32_t VectorOfInterruptOrException : 8;
+	uint32_t InterruptionType : 3;
+	uint32_t ErrorCodeValid : 1;
+	uint32_t Reserved : 19;
+	uint32_t Valid : 1;
+};
+
+typedef struct INSTRUCTION_EXCEPTION_VM_EXITS
+{
+	uint32_t VmExitInstructionLength;
+	uint32_t VmExitInstructionInformation;
 };
 
 typedef struct VM_CONTROL_STRUCTURE
@@ -1054,7 +1082,20 @@ typedef struct VM_CONTROL_STRUCTURE
 	} VmEntryControlFields;
 	struct
 	{
-
+		EXIT_REASON ExitReason;
+		uint64_t ExitQualification;
+		uint64_t GuestLinearAddress; // used in some other violations (check docs)
+		uint64_t GuestPhysicalAddress; // used in EPT violations
+		VM_EXIT_INTERRUPTION_INFORMATION VmExitInterruptionInformation;
+		uint32_t VmExitInterruptionErrorCode;
+		IDT_VECTORING_INFORMATION IDTVectoringInformation;
+		uint32_t IDTVectoringErrorCode;
+		INSTRUCTION_EXCEPTION_VM_EXITS InstructionExceptionVmExits; // vmexits caused by certain instructions
+		uint64_t IORCX;
+		uint64_t IORSI;
+		uint64_t IORDI;
+		uint64_t IORIP;
+		uint32_t VMInstructionErrorField; // not used for VM Exits, instead its used for "errors encountered by a non faulting execution of one of the VMX Instructions"
 	} VmExitInformationFields;
 } *PVM_CONTROL_STRUCTURE;
 
