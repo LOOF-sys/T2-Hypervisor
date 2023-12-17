@@ -1101,5 +1101,5 @@ typedef struct VM_CONTROL_STRUCTURE
 
 __forceinline void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
 {
-	
+	// this is now going to be the most boring part rereading all of the fucking structs then applying there reserved bits
 }
