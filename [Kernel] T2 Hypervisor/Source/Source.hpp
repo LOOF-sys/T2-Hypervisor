@@ -1101,5 +1101,5 @@ typedef struct VM_CONTROL_STRUCTURE
 
 __forceinline void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
 {
-
+	
 }
