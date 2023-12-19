@@ -163,4 +163,12 @@ namespace Functions
 	{
 		return (PVOID)MmGetPhysicalAddress(VirtualAddress).QuadPart;
 	}
+
+	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
+	{
+		uint64_t BitIndicators = __readmsr(0x48D);
+		uint32_t Upper = UPPER_QWORD(BitIndicators);
+		uint32_t Lower = LOWER_QWORD(BitIndicators);
+		
+	}
 }

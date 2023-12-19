@@ -78,6 +78,7 @@ set_vmcs endp
 getphysicaladdresswidth proc
 mov rax, 80000008h
 cpuid
+and rax, 0FFh
 ret
 getphysicaladdresswidth endp
 

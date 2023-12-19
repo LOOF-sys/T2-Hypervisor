@@ -8,10 +8,19 @@ void DriverUnload(PDRIVER_OBJECT DriverObject)
 	DbgPrintEx(0, 0, "Driver unloaded\n");
 }
 
+#if (TEST_MODE)
 void ExecuteTestMode()
 {
-	DbgPrintEx(0, 0, "Physical Address Width in bits: %llu\n", getphysicaladdresswidth());
+	uint64_t PinbasedControlsReservedBits = __readmsr(0x48D);
+	uint32_t Upper = PinbasedControlsReservedBits >> 32;
+	uint32_t Lower = (PinbasedControlsReservedBits & 0x00000000FFFFFFFF);
+
+	uint64_t VmxBasic = readvmxbasic();
+	DbgPrintEx(0, 0, "Vmx Basic %llu\n", VmxBasic);
+	DbgPrintEx(0, 0, "Pinbased Controls Reserved Bits: upper %llu | lower %llu | total %llu\n", Upper, Lower, PinbasedControlsReservedBits);
+	//DbgPrintEx(0, 0, "Physical Address Width in bits: %llu\n", getphysicaladdresswidth());
 }
+#endif
 
 // first 2 parameters will be ignored as this driver is going to be manual mapped
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
@@ -60,33 +69,35 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 	{
 		DbgPrintEx(0, 0, "Vmcs creation failed");
 		DeallocateAllDriverMemory();
-		disable_vmx();
+		__vmx_off();
 		return 0;
 	}
 	*(uint64_t*)(Vmcs.AlignedVirtualAddr) = VmxBasic;
+
+	auto VMControlStructure = (PVM_CONTROL_STRUCTURE)Vmcs.AlignedVirtualAddr;
+	InitalizeVmControlStructure(VMControlStructure);
 
 	// attempt to set the vmcs
 	if (!ASM_SUCCESS(Code = set_vmcs(Vmcs.Reference.AlignedVirtualAddr)))
 	{
 		DbgPrintEx(0, 0, "Failed to set VMCS with code %i\n", Code);
 		DeallocateAllDriverMemory();
-		disable_vmx();
+		__vmx_off();
 		return 0;
 	}
-
-	auto VMControlStructure = (PVM_CONTROL_STRUCTURE)Vmcs.AlignedVirtualAddr;
 
 	// attempt to remove the vmcs (free it from intel)
 	if (!ASM_SUCCESS(Code = remove_vmcs(Vmcs.Reference.AlignedVirtualAddr)))
 	{
+		// this wont even work cause you need to use vmread to read values from a vmcs
 		DbgPrintEx(0, 0, "(vmclear) VMCS Error Caught: %i\n", VMControlStructure->VmcsAbortIndicator);
 		DeallocateAllDriverMemory();
-		disable_vmx();
+		__vmx_off();
 		return 0;
 	}
 
 	// vmx successful
-	disable_vmx();
+	__vmx_off();
 	DbgPrintEx(0, 0, "Vmx Operation successfully cycled through\n");
 	DeallocateAllDriverMemory();
 	return 0;

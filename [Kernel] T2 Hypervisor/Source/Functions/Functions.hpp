@@ -14,6 +14,7 @@ typedef char int8_t;
 typedef short int16_t;
 typedef long int32_t;
 typedef long long int64_t;
+typedef struct VM_CONTROL_STRUCTURE* PVM_CONTROL_STRUCTURE;
 #define CPP_COMPATABILITY
 #endif
 
@@ -27,7 +28,6 @@ namespace Functions
 	extern "C" PVOID get_vmcs();
 	extern "C" bool start_vm();
 	extern "C" uint64_t readvmxbasic();
-	extern "C" void disable_vmx();
 	extern "C" uint8_t getphysicaladdresswidth();
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
@@ -39,4 +39,5 @@ namespace Functions
 	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });
 	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });
 	PVOID GetPhysicalAddressFromVirtual(PVOID VirtualAddress);
+	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure);
 }

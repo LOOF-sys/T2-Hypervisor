@@ -28,6 +28,10 @@
 #define SERVICE_NAME "Hypervisor"
 #define SERVICE_NAMEA "Hypervisor"
 #define SERVICE_NAMEW L"Hypervisor"
+#define LOWER_QWORD(value) (value & 0xFFFFFFFF)
+#define LOWER_DWORD(value) (value & 0xFFFF)
+#define UPPER_QWORD(value) (value >> 32)
+#define UPPER_DWORD(value) (value >> 16)
 
 #if (!defined CPP_COMPATABILITY)
 typedef unsigned char uint8_t;
@@ -1098,8 +1102,3 @@ typedef struct VM_CONTROL_STRUCTURE
 		uint32_t VMInstructionErrorField; // not used for VM Exits, instead its used for "errors encountered by a non faulting execution of one of the VMX Instructions"
 	} VmExitInformationFields;
 } *PVM_CONTROL_STRUCTURE;
-
-__forceinline void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
-{
-	// this is now going to be the most boring part rereading all of the fucking structs then applying there reserved bits
-}

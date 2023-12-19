@@ -45,11 +45,6 @@ mov rax, 1
 ret
 remove_vmcs endp
 
-disable_vmx proc
-vmxoff
-ret
-disable_vmx endp
-
 readvmxbasic proc
 xor rax, rax
 mov rcx, 480h ; IA32_VMX_BASIC
