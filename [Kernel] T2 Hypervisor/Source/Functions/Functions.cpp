@@ -169,6 +169,6 @@ namespace Functions
 		uint64_t BitIndicators = __readmsr(0x48D);
 		uint32_t Upper = UPPER_QWORD(BitIndicators);
 		uint32_t Lower = LOWER_QWORD(BitIndicators);
-		
+		// make sure to check the manuals again and read over how the MSR 0x48D and its bits associate with the VMCS, btw find a way to apply this automatically with some basic math
 	}
 }
