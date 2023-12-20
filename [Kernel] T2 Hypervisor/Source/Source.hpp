@@ -45,6 +45,46 @@ typedef long long int64_t;
 #define CPP_COMPATABILITY
 #endif
 
+class BitSpecificInt64
+{
+public:
+	BitSpecificInt64(uint64_t Value)
+	{
+		this->Value = Value;
+	}
+	BitSpecificInt64(uint32_t Value)
+	{
+		this->Value = Value;
+	}
+	uint8_t operator[](uint8_t Index)
+	{
+		return (Value >> Index) & 1;
+	}
+	void operator=(uint64_t Value)
+	{
+		this->Value = Value;
+	}
+	void operator+(uint64_t Add)
+	{
+		Value = Value + Add;
+	}
+	void operator-(uint64_t Add)
+	{
+		Value = Value - Add;
+	}
+	uint64_t value()
+	{
+		return Value;
+	}
+	void setbit(uint8_t Index, bool BitValue)
+	{
+		Value = (Value | (BitValue << Index));
+	}
+private:
+	uint64_t Value;
+};
+#define BitSpecificInt32 BitSpecificInt64
+
 typedef enum _SYSTEM_INFORMATION_CLASS
 {
 	SystemBasicInformation = 0x0,

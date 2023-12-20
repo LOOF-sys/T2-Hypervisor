@@ -164,11 +164,28 @@ namespace Functions
 		return (PVOID)MmGetPhysicalAddress(VirtualAddress).QuadPart;
 	}
 
+	uint64_t AutoSetReservedBits(uint64_t Fields, uint32_t Lower, uint32_t Upper)
+	{
+		BitSpecificInt64 FieldBits = Fields;
+		BitSpecificInt32 LowerBits = Lower;
+		BitSpecificInt32 UpperBits = Upper;
+		for (uint8_t i = 0; i < 32; i++)
+		{
+			if (!LowerBits[i] && !UpperBits[i]) FieldBits.setbit(i, 0);
+			// if (!LowerBits[i] && UpperBits[i]) 1 and 0 are both allowed
+			// if (LowerBits[i] && !UpperBits[i]) 1 and 0 are both allowed
+			if (LowerBits[i] && UpperBits[i]) FieldBits.setbit(i, 1);
+		}
+		return FieldBits.value();
+	}
+
 	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
 	{
 		uint64_t BitIndicators = __readmsr(0x48D);
 		uint32_t Upper = UPPER_QWORD(BitIndicators);
 		uint32_t Lower = LOWER_QWORD(BitIndicators);
-		// make sure to check the manuals again and read over how the MSR 0x48D and its bits associate with the VMCS, btw find a way to apply this automatically with some basic math
+		ControlStructure->VmExectionControlFields.PinBasedVmExecutionControls = (PIN_BASED_VM_EXECUTION_CONTROLS)AutoSetReservedBits(0, Lower, Upper);
+		BitIndicators = __readmsr(0x482);
+		// continue to finish the auto reserved bit settings of all of the fields that have reserved bits
 	}
 }
