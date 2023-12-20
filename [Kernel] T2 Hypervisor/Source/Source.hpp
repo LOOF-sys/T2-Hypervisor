@@ -45,6 +45,16 @@ typedef long long int64_t;
 #define CPP_COMPATABILITY
 #endif
 
+__forceinline uint64_t rol(uint64_t Value, uint64_t Rotation)
+{
+	return ((Value << Rotation) | (Value >> ((sizeof(Value) * 8) - Rotation)));
+}
+
+__forceinline uint64_t ror(uint64_t Value, uint64_t Rotation)
+{
+	return ((Value >> Rotation) | (Value << ((sizeof(Value) * 8) - Rotation)));
+}
+
 class BitSpecificInt64
 {
 public:
@@ -78,7 +88,8 @@ public:
 	}
 	void setbit(uint8_t Index, bool BitValue)
 	{
-		Value = (Value | (BitValue << Index));
+		if (BitValue) Value = (Value | (BitValue << Index));
+		else Value = (Value & (rol(0xFFFFFFFFFFFFFFFE, Index)));
 	}
 private:
 	uint64_t Value;

@@ -90,7 +90,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 	if (!ASM_SUCCESS(Code = remove_vmcs(Vmcs.Reference.AlignedVirtualAddr)))
 	{
 		// this wont even work cause you need to use vmread to read values from a vmcs
-		DbgPrintEx(0, 0, "(vmclear) VMCS Error Caught: %i\n", VMControlStructure->VmcsAbortIndicator);
+		DbgPrintEx(0, 0, "(vmclear) VMCS Error Caught: (cannot display error because vmread is not implemented)\n");
 		DeallocateAllDriverMemory();
 		__vmx_off();
 		return 0;

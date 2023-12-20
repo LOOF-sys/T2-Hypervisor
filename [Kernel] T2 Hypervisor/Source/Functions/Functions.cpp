@@ -164,9 +164,9 @@ namespace Functions
 		return (PVOID)MmGetPhysicalAddress(VirtualAddress).QuadPart;
 	}
 
-	uint64_t AutoSetReservedBits(uint64_t Fields, uint32_t Lower, uint32_t Upper)
+	uint64_t AutoSetReservedBits(uint32_t Fields, uint32_t Lower, uint32_t Upper)
 	{
-		BitSpecificInt64 FieldBits = Fields;
+		BitSpecificInt32 FieldBits = Fields;
 		BitSpecificInt32 LowerBits = Lower;
 		BitSpecificInt32 UpperBits = Upper;
 		for (uint8_t i = 0; i < 32; i++)
@@ -184,7 +184,8 @@ namespace Functions
 		uint64_t BitIndicators = __readmsr(0x48D);
 		uint32_t Upper = UPPER_QWORD(BitIndicators);
 		uint32_t Lower = LOWER_QWORD(BitIndicators);
-		ControlStructure->VmExectionControlFields.PinBasedVmExecutionControls = (PIN_BASED_VM_EXECUTION_CONTROLS)AutoSetReservedBits(0, Lower, Upper);
+		uint32_t ReturnValue = AutoSetReservedBits(0, Lower, Upper);
+		memcpy(&ControlStructure->VmExectionControlFields.PinBasedVmExecutionControls, &ReturnValue, sizeof(ReturnValue));
 		BitIndicators = __readmsr(0x482);
 		// continue to finish the auto reserved bit settings of all of the fields that have reserved bits
 	}
