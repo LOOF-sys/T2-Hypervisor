@@ -179,14 +179,42 @@ namespace Functions
 		return FieldBits.value();
 	}
 
-	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
+	void AutoSetupVMCSField(uint32_t MSRCode, uint32_t* Field)
 	{
-		uint64_t BitIndicators = __readmsr(0x48D);
+		uint64_t BitIndicators = __readmsr(MSRCode);
 		uint32_t Upper = UPPER_QWORD(BitIndicators);
 		uint32_t Lower = LOWER_QWORD(BitIndicators);
 		uint32_t ReturnValue = AutoSetReservedBits(0, Lower, Upper);
-		memcpy(&ControlStructure->VmExectionControlFields.PinBasedVmExecutionControls, &ReturnValue, sizeof(ReturnValue));
-		BitIndicators = __readmsr(0x482);
+		memcpy(Field, &ReturnValue, sizeof(ReturnValue));
+	}
+
+	// using the documented "all" bit msrs to show every reserved bits exact value
+	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
+	{
+		ControlStructure->GuestStateArea.VMCSLinkPointer = ~(uint64_t)1;
+
+		// Pin Based Vm Execution Controls
+		AutoSetupVMCSField(0x48D, (uint32_t*)&ControlStructure->VmExectionControlFields.PinBasedVmExecutionControls);
+
+		// Primary Processor Based Vm Execution Controls
+		AutoSetupVMCSField(0x48E, (uint32_t*)&ControlStructure->VmExectionControlFields.PrimaryProcessorBasedVmExecutionControls);
+
+		// Secondary Processor Based Vm Execution Controls
+		AutoSetupVMCSField(0x48B, (uint32_t*)&ControlStructure->VmExectionControlFields.SecondaryProcessorBasedVmExecutionControls);
+
+		// Teritary Processor Based Vm Execution Controls
+		AutoSetupVMCSField(0x492, (uint32_t*)&ControlStructure->VmExectionControlFields.TeritaryProcessorBasedVmExecutionControls);
+
+		// Primary VM Exit Controls
+		AutoSetupVMCSField(0x48F, (uint32_t*)&ControlStructure->VmExitControlFields.PrimaryVmExitControls);
+
+		// Secondary VM Exit Controls
+		AutoSetupVMCSField(0x493, (uint32_t*)&ControlStructure->VmExitControlFields.SecondaryVmExitControls);
+
+		// Vm Entry Controls
+		AutoSetupVMCSField(0x490, (uint32_t*)&ControlStructure->VmEntryControlFields.VmEntryControls);
+
+		//DbgPrintEx(0, 0, "Test: %lu\n", ControlStructure->VmExectionControlFields.SecondaryProcessorBasedVmExecutionControls);
 		// continue to finish the auto reserved bit settings of all of the fields that have reserved bits
 	}
 }
