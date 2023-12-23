@@ -217,4 +217,13 @@ namespace Functions
 		//DbgPrintEx(0, 0, "Test: %lu\n", ControlStructure->VmExectionControlFields.SecondaryProcessorBasedVmExecutionControls);
 		// continue to finish the auto reserved bit settings of all of the fields that have reserved bits
 	}
+
+	uint64_t ReadVMCS(VM_OPERAND_ENCODING_FIELD EncodingField)
+	{
+		uint64_t Destination = 0;
+		uint64_t BasicEncodingField = 0;
+		memcpy(&BasicEncodingField, &EncodingField, sizeof(EncodingField));
+		__vmx_vmread(BasicEncodingField, &Destination);
+		return Destination;
+	}
 }

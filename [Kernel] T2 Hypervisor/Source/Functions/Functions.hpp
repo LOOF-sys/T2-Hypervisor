@@ -40,4 +40,5 @@ namespace Functions
 	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });
 	PVOID GetPhysicalAddressFromVirtual(PVOID VirtualAddress);
 	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure);
+	uint64_t ReadVMCS(VM_OPERAND_ENCODING_FIELD EncodingField);
 }

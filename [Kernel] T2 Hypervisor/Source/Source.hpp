@@ -32,6 +32,7 @@
 #define LOWER_DWORD(value) (value & 0xFFFF)
 #define UPPER_QWORD(value) (value >> 32)
 #define UPPER_DWORD(value) (value >> 16)
+#define InitalizeVmOperandEncodingField(Field, accessType, index, fieldType, fieldWidth) Field.AccessType = accessType; Field.Index = index; Field.FieldType = fieldType; Field.FieldWidth = fieldWidth
 
 #if (!defined CPP_COMPATABILITY)
 typedef unsigned char uint8_t;
@@ -1153,3 +1154,40 @@ typedef struct VM_CONTROL_STRUCTURE
 		uint32_t VMInstructionErrorField; // not used for VM Exits, instead its used for "errors encountered by a non faulting execution of one of the VMX Instructions"
 	} VmExitInformationFields;
 } *PVM_CONTROL_STRUCTURE;
+
+typedef enum ACCESS_TYPE
+{
+	AC_FULL,
+	AC_HIGH
+};
+
+typedef enum FIELD_TYPE
+{
+	FT_CONTROL,
+	FT_VM_EXIT_INFORMATION,
+	FT_GUEST_STATE,
+	FT_HOST_STATE
+};
+
+typedef enum FIELD_WIDTH
+{
+	FW_16,
+	FW_64,
+	FW_32,
+	FW_NATURAL
+};
+
+typedef struct VM_OPERAND_ENCODING_FIELD
+{
+	ACCESS_TYPE AccessType : 1;
+	uint32_t Index : 9;
+	FIELD_TYPE FieldType : 2;
+	uint32_t Reserved1 : 1; // must be zero
+	FIELD_WIDTH FieldWidth : 2;
+	uint32_t Reserved2 : 17; // must be zero
+}* PVM_OPERAND_ENCODING_FIELD;
+
+constexpr VM_OPERAND_ENCODING_FIELD CreateVmOperandEncodingFieldFromVMCSOffset(uint16_t Offset)
+{
+	return {};
+}
