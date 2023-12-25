@@ -56,6 +56,9 @@ __forceinline uint64_t ror(uint64_t Value, uint64_t Rotation)
 	return ((Value >> Rotation) | (Value << ((sizeof(Value) * 8) - Rotation)));
 }
 
+extern "C" __forceinline void DecrementActiveProcessors();
+extern "C" __forceinline void IncrementActiveProcessors();
+
 class BitSpecificInt64
 {
 public:

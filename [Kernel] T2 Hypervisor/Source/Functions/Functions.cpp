@@ -226,4 +226,11 @@ namespace Functions
 		__vmx_vmread(BasicEncodingField, &Destination);
 		return Destination;
 	}
+
+	NTSTATUS CreateThread(PHANDLE Thread, KSTART_ROUTINE EntryPoint, PVOID Arguments)
+	{
+		OBJECT_ATTRIBUTES ObjectAttributes;
+		ObjectAttributes.Attributes = OBJ_KERNEL_HANDLE;
+		return PsCreateSystemThread(Thread, DELETE | READ_CONTROL | SYNCHRONIZE | WRITE_DAC | WRITE_OWNER, NULL, NULL, NULL, EntryPoint, Arguments);
+	}
 }

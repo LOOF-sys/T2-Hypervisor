@@ -41,4 +41,5 @@ namespace Functions
 	PVOID GetPhysicalAddressFromVirtual(PVOID VirtualAddress);
 	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure);
 	uint64_t ReadVMCS(VM_OPERAND_ENCODING_FIELD EncodingField);
+	NTSTATUS CreateThread(PHANDLE Thread, KSTART_ROUTINE EntryPoint, PVOID Arguments);
 }
