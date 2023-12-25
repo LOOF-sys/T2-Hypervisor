@@ -33,7 +33,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
 	if (DriverObject) DriverObject->DriverUnload = DriverUnload;
 
-	return 0;
+	// figure out how to determine the core count on the cpu so u can automate the process
 
 	NTSTATUS Code = 0;
 	if (!NT_SUCCESS(Code = CreateThread(&Thread, MainFunction, NULL)))
