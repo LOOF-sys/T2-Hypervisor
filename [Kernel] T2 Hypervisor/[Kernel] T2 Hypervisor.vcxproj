@@ -122,13 +122,19 @@
     <ClCompile Include="Source\Comms\Communication.cpp" />
     <ClCompile Include="Source\Hypervisor\Hypervisor.cpp" />
     <ClCompile Include="Source\Functions\Functions.cpp" />
+    <ClCompile Include="Source\Hypervisor\vmexits\Shutdown.cpp" />
     <ClCompile Include="Source\Source.cpp" />
+    <ClCompile Include="Source\VirtualMachine\VirtualMachine.cpp" />
+    <ClCompile Include="Source\vmx\vmx.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Comms\Communication.hpp" />
     <ClInclude Include="Source\Hypervisor\Hypervisor.hpp" />
     <ClInclude Include="Source\Functions\Functions.hpp" />
+    <ClInclude Include="Source\Hypervisor\vmexits\Shutdown.hpp" />
     <ClInclude Include="Source\Source.hpp" />
+    <ClInclude Include="Source\VirtualMachine\VirtualMachine.hpp" />
+    <ClInclude Include="Source\vmx\vmx.hpp" />
   </ItemGroup>
   <ItemGroup>
     <MASM Include="Source\SourceAsm.asm" />

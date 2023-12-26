@@ -7,6 +7,7 @@
 
 namespace HV
 {
-	bool PrepareProcessorForVmx();
-	bool VirtualizeHost();
+	VMX_OPERATION PrepareForVmxOperation();
+	bool EnterHypervisorOperation(VMX_OPERATION VmxOperationInfo);
+	bool ExitHypervisorOperation(VMX_OPERATION VmxOperationInfo);
 }

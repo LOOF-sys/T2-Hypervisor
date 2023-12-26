@@ -1,8 +1,8 @@
 #include "Source.hpp"
 #include "Functions/Functions.hpp"
+#include "vmx/vmx.hpp"
 #include "Hypervisor/Hypervisor.hpp"
 using namespace Functions;
-using namespace HV;
 
 HANDLE Thread = {};
 uint64_t ActiveProcessors = 0;
@@ -22,8 +22,11 @@ void MainFunction(PVOID Args)
 		return;
 	}
 
+	// send out an IPI to all processors and place them all in VM operation
+
 	while (ActiveProcessors > 0) continue;
 	DbgPrintEx(0, 0, "VMM Processor shutdown\n");
+	__vmx_off();
 	DeallocateAllDriverMemory();
 	return;
 }
@@ -32,8 +35,6 @@ void MainFunction(PVOID Args)
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
 	if (DriverObject) DriverObject->DriverUnload = DriverUnload;
-
-	// figure out how to determine the core count on the cpu so u can automate the process
 
 	NTSTATUS Code = 0;
 	if (!NT_SUCCESS(Code = CreateThread(&Thread, MainFunction, NULL)))

@@ -1,6 +1,6 @@
 #include "..\Source.hpp"
 
-namespace Communication
+namespace VirtualMachine
 {
 
 }

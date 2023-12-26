@@ -5,6 +5,7 @@
 #include <wdm.h>
 #include <intrin.h>
 
+#define TEST_MODE 1
 #define ArraySize(array) (sizeof(array) / sizeof(array[0]))
 #define PAGE_SIZE 0x1000
 #define ServicesDirectoryA(drivername) "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\"##drivername
@@ -33,6 +34,12 @@
 #define UPPER_QWORD(value) (value >> 32)
 #define UPPER_DWORD(value) (value >> 16)
 #define InitalizeVmOperandEncodingField(Field, accessType, index, fieldType, fieldWidth) Field.AccessType = accessType; Field.Index = index; Field.FieldType = fieldType; Field.FieldWidth = fieldWidth
+
+#if (TEST_MODE)
+#define DbgPrintEx DbgPrintEx
+#else
+#define DbgPrintEx()
+#endif
 
 #if (!defined CPP_COMPATABILITY)
 typedef unsigned char uint8_t;
@@ -1137,7 +1144,7 @@ typedef struct VM_CONTROL_STRUCTURE
 		uint64_t VmEntryLoadMSRPhysicalAddress;
 		VM_ENTRY_INTERRUPTION_INFORMATION_FIELD VmEntryInterruptionInformationField;
 		uint32_t VmEntryExceptionErrorCode; // vm entry event-injection error code
-		uint32_t VmEntryInstructionLength; // determine the value of RIP pushed onto the stack (what stack lmfao????)
+		uint32_t VmEntryInstructionLength; // determine the value of RIP pushed onto the stack (probably the RSP of the host state or guest state)
 	} VmEntryControlFields;
 	struct
 	{
@@ -1194,3 +1201,10 @@ constexpr VM_OPERAND_ENCODING_FIELD CreateVmOperandEncodingFieldFromVMCSOffset(u
 {
 	return {};
 }
+
+typedef struct VMX_OPERATION
+{
+	PVOID Aligned4KBVirtualReferenceToVMCS;
+	PVM_CONTROL_STRUCTURE VmControlStructure;
+	bool VmLaunchError;
+};

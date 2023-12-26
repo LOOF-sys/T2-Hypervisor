@@ -3,8 +3,9 @@
 #include <ntstrsafe.h>
 #include <initguid.h>
 #include <wdm.h>
+#include <intrin.h>
 
-namespace Communication
+namespace VirtualMachine
 {
 
 }
