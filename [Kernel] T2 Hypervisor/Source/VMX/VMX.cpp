@@ -59,7 +59,7 @@ namespace vmx
 	{
 		if (VmxOperationInfo.VmLaunchError)
 		{
-			DbgPrintEx(0, 0, "vmlaunch failure detected, checking info...\n");
+			DbgPrintEx(0, 0, "vmlaunch failure detected, checking info...\n"); // create a vmx error handler
 		}
 
 		// attempt to remove the vmcs (free it from intel)
