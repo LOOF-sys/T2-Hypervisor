@@ -126,12 +126,28 @@
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
+      <AdditionalDependencies>ntdll.lib;dxgi.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Libraries\imgui.cpp" />
+    <ClCompile Include="Libraries\imgui_demo.cpp" />
+    <ClCompile Include="Libraries\imgui_draw.cpp" />
+    <ClCompile Include="Libraries\imgui_impl_dx11.cpp" />
+    <ClCompile Include="Libraries\imgui_impl_win32.cpp" />
+    <ClCompile Include="Libraries\imgui_tables.cpp" />
+    <ClCompile Include="Libraries\imgui_widgets.cpp" />
     <ClCompile Include="Source\Source.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Libraries\imconfig.h" />
+    <ClInclude Include="Libraries\imgui.h" />
+    <ClInclude Include="Libraries\imgui_impl_dx11.h" />
+    <ClInclude Include="Libraries\imgui_impl_win32.h" />
+    <ClInclude Include="Libraries\imgui_internal.h" />
+    <ClInclude Include="Libraries\imstb_rectpack.h" />
+    <ClInclude Include="Libraries\imstb_textedit.h" />
+    <ClInclude Include="Libraries\imstb_truetype.h" />
     <ClInclude Include="Source\ntdll.h" />
     <ClInclude Include="Source\Source.hpp" />
   </ItemGroup>

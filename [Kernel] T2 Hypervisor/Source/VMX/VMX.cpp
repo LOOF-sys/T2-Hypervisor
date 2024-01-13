@@ -41,18 +41,22 @@ namespace vmx
 		auto VMControlStructure = (PVM_CONTROL_STRUCTURE)Vmcs.AlignedVirtualAddr;
 		InitalizeVmControlStructure(VMControlStructure);
 
-		// attempt to set the vmcs
-		if (!ASM_SUCCESS(Code = set_vmcs(Vmcs.Reference.AlignedVirtualAddr)))
-		{
-			DbgPrintEx(0, 0, "Failed to set VMCS with code %i\n", Code);
-			return {};
-		}
-
 		VMX_OPERATION VmxOperationInfo = {};
 		VmxOperationInfo.Aligned4KBVirtualReferenceToVMCS = Vmcs.Reference.AlignedVirtualAddr;
 		VmxOperationInfo.VmControlStructure = VMControlStructure;
 		VmxOperationInfo.VmLaunchError = false;
 		return VmxOperationInfo;
+	}
+
+	bool SetCurrentVmcs(VMX_OPERATION VmxOperationInfo)
+	{
+		int Code = set_vmcs(VmxOperationInfo.Aligned4KBVirtualReferenceToVMCS);
+		if (!ASM_SUCCESS(Code))
+		{
+			DbgPrintEx(0, 0, "Failed to set VMCS, code: %i\n", Code);
+			return false;
+		}
+		return true;
 	}
 
 	bool ExitVmxOperation(VMX_OPERATION VmxOperationInfo)
@@ -68,12 +72,14 @@ namespace vmx
 		{
 			// this wont even work cause you need to use vmread to read values from a vmcs
 			DbgPrintEx(0, 0, "(vmclear) VMCS Error Caught: (cannot display error because vmread is not implemented)\n");
+			__vmx_off();
 			DecrementActiveProcessors();
 			return false;
 		}
 
 		// vmx successful
 		DbgPrintEx(0, 0, "Vmx Operation successfully shutdown\n");
+		__vmx_off();
 		DecrementActiveProcessors();
 		return true;
 	}
@@ -86,7 +92,7 @@ namespace vmx
 		{
 			VmxOperationInfo.VmLaunchError = true;
 			DbgPrintEx(0, 0, "vmlaunch error has occured, passing control to shutdown handler\n");
-			return vmx::ExitVmxOperation(VmxOperationInfo);
+			return ExitVmxOperation(VmxOperationInfo);
 		}
 	}
 }

@@ -43,6 +43,12 @@ namespace Functions
 
 	void DeallocateAllDriverMemory()
 	{
+		if (!GlobalPoolsTableIndex && !GlobalContiguousMemoryTableIndex)
+		{
+			ExFreePool(GlobalPoolsTable);
+			return;
+		}
+
 		for (uint64_t i = (GlobalPoolsTableIndex - 1); i > 0; i--)
 		{
 			if (i > GlobalPoolsTableIndex) break;
@@ -128,29 +134,40 @@ namespace Functions
 		PHYSICAL_ADDRESS MaxPhysicalAddress = {};
 		MaxPhysicalAddress.QuadPart = MAXULONG64;
 
+		// allocate the physical memory and get its virtual address and add the alignment value to the total allocation size so that we can align it properly, then clear its memory contents and register it with the global memory tables
 		PVOID VirtualAddress = MmAllocateContiguousMemory(Size + AlignTo, MaxPhysicalAddress);
 		if (!VirtualAddress) return {};
 		RtlZeroMemory(VirtualAddress, Size + AlignTo);
 		RegisterContiguousMemory(VirtualAddress);
 
+		// initalize the detail mem structure to return to the user
 		DETAILED_MEMORY DetailedMemory = {};
-		DetailedMemory.VirtualAddress = VirtualAddress;
-		VirtualAddress = (PVOID)((uint64_t)VirtualAddress + AlignTo);
-		VirtualAddress = (PVOID)((uint64_t)VirtualAddress & (~AlignTo));
-		DetailedMemory.AlignedVirtualAddr = VirtualAddress;
-		DetailedMemory.PhysicalAddress = (PVOID)MmGetPhysicalAddress(DetailedMemory.AlignedVirtualAddr).QuadPart;
+		DetailedMemory.VirtualAddress = VirtualAddress; // virtual address of the contiguous memory (mainly used for deallocation)
+		VirtualAddress = (PVOID)((uint64_t)VirtualAddress + AlignTo); // add the alignment value so that we go past the resulting aligned virtual address
+		VirtualAddress = (PVOID)((uint64_t)VirtualAddress & (~AlignTo)); // align the virtual address by inverting the alignment bits and and'ing it with the virtual address
+		DetailedMemory.AlignedVirtualAddr = VirtualAddress; // aligned virtual address thats used for operations
+		DetailedMemory.PhysicalAddress = (PVOID)MmGetPhysicalAddress(DetailedMemory.AlignedVirtualAddr).QuadPart; // physical address bits 0:11 corrospond to the virtual address so the alignment effects the physical address
 
-		if (InitalizeWithReference.Enabled)
+		if (InitalizeWithReference.Enabled) // used if we need a reference to the aligned virtual or physical address we just allocated above
 		{
+			// create detailed memory structure to store all info in, then allocate a page with the size of a pointer + any alignment specified and retrieve its virtual address, then zero out all of its contents
 			DETAILED_MEMORY ReferenceToTargetPool = {};
-			VirtualAddress = ExAllocatePool(NonPagedPool, 0x2000);
+			VirtualAddress = ExAllocatePool(NonPagedPool, sizeof(PVOID) + InitalizeWithReference.Alignment);
 			if (!VirtualAddress) return DetailedMemory;
-			RtlZeroMemory(VirtualAddress, 0x2000);
+			RtlZeroMemory(VirtualAddress, sizeof(PVOID) + InitalizeWithReference.Alignment);
+
+			// add memory to the global pages for the full deallocation process to function
 			RegisterMemoryPool(VirtualAddress);
+
+			// set the virtual address of the detailed memory to the virtual address of the page we allocated above
 			ReferenceToTargetPool.VirtualAddress = VirtualAddress;
-			VirtualAddress = (PVOID)((uint64_t)VirtualAddress + 0x1000);
-			VirtualAddress = (PVOID)((uint64_t)VirtualAddress & (~0x1000));
+
+			// align the virtual address to the specified alignment value and set it in the detailed memory struct as the Aligned Virtual Address
+			VirtualAddress = (PVOID)((uint64_t)VirtualAddress + InitalizeWithReference.Alignment);
+			VirtualAddress = (PVOID)((uint64_t)VirtualAddress & (~InitalizeWithReference.Alignment));
 			ReferenceToTargetPool.AlignedVirtualAddr = VirtualAddress;
+
+			// check if the address type (the address type of what this reference will point to) is physical or virtual
 			if (InitalizeWithReference.AddressType == AT_VIRTUAL) *(void**)(ReferenceToTargetPool.AlignedVirtualAddr) = DetailedMemory.AlignedVirtualAddr;
 			else if (InitalizeWithReference.AddressType == AT_PHYSICAL) *(void**)(ReferenceToTargetPool.AlignedVirtualAddr) = DetailedMemory.PhysicalAddress;
 			InitalizeReferenceInDetailedMemory(DetailedMemory, ReferenceToTargetPool);

@@ -5,6 +5,12 @@
 #include <wdm.h>
 #include <intrin.h>
 
+// launch modes
+#define LM_HYPERVISOR 1
+#define LM_VIRTUAL_MACHINE 0
+
+#define TEST_MODE 1
+#define SYSCALL_NUMBER 6000
 #define ArraySize(array) (sizeof(array) / sizeof(array[0]))
 #define PAGE_SIZE 0x1000
 #define ServicesDirectoryA(drivername) "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\"##drivername
@@ -29,6 +35,13 @@
 #define LOWER_DWORD(value) (value & 0xFFFF)
 #define UPPER_QWORD(value) (value >> 32)
 #define UPPER_DWORD(value) (value >> 16)
+#define InitalizeVmOperandEncodingField(Field, accessType, index, fieldType, fieldWidth) Field.AccessType = accessType; Field.Index = index; Field.FieldType = fieldType; Field.FieldWidth = fieldWidth
+
+#if (TEST_MODE)
+#define DbgPrintEx DbgPrintEx
+#else
+#define DbgPrintEx()
+#endif
 
 #if (!defined CPP_COMPATABILITY)
 typedef unsigned char uint8_t;
@@ -42,6 +55,59 @@ typedef long long int64_t;
 #define CPP_COMPATABILITY
 #endif
 
+__forceinline uint64_t rol(uint64_t Value, uint64_t Rotation)
+{
+	return ((Value << Rotation) | (Value >> ((sizeof(Value) * 8) - Rotation)));
+}
+
+__forceinline uint64_t ror(uint64_t Value, uint64_t Rotation)
+{
+	return ((Value >> Rotation) | (Value << ((sizeof(Value) * 8) - Rotation)));
+}
+
+extern "C" __forceinline void DecrementActiveProcessors();
+extern "C" __forceinline void IncrementActiveProcessors();
+
+class BitSpecificInt64
+{
+public:
+	BitSpecificInt64(uint64_t Value)
+	{
+		this->Value = Value;
+	}
+	BitSpecificInt64(uint32_t Value)
+	{
+		this->Value = Value;
+	}
+	uint8_t operator[](uint8_t Index)
+	{
+		return (Value >> Index) & 1;
+	}
+	void operator=(uint64_t Value)
+	{
+		this->Value = Value;
+	}
+	void operator+(uint64_t Add)
+	{
+		Value = Value + Add;
+	}
+	void operator-(uint64_t Add)
+	{
+		Value = Value - Add;
+	}
+	uint64_t value()
+	{
+		return Value;
+	}
+	void setbit(uint8_t Index, bool BitValue)
+	{
+		if (BitValue) Value = (Value | (BitValue << Index));
+		else Value = (Value & (rol(0xFFFFFFFFFFFFFFFE, Index)));
+	}
+private:
+	uint64_t Value;
+};
+#define BitSpecificInt32 BitSpecificInt64
 
 typedef enum _SYSTEM_INFORMATION_CLASS
 {
@@ -556,3 +622,592 @@ typedef struct _IMAGE_NT_HEADERS
 	IMAGE_FILE_HEADER FileHeader;
 	IMAGE_OPTIONAL_HEADER32 OptionalHeader;
 } IMAGE_NT_HEADERS;
+
+typedef struct DETAILED_MEMORY
+{
+	PVOID VirtualAddress; // used for deallocation to have to specific address allocated
+	PVOID PhysicalAddress;
+	PVOID AlignedVirtualAddr; // this is what will be used for read/write operations
+	PVOID AlignedPhysicalAddr;
+	struct
+	{	// this is for a page that is a pointer to the main page (ie a &Reference) but its easier to use with intel
+		PVOID VirtualAddress; // used for deallocation to have to specific address allocated
+		PVOID PhysicalAddress;
+		PVOID AlignedVirtualAddr; // this is what will be used for read/write operations
+		PVOID AlignedPhysicalAddr;
+	} Reference;
+} *PDETAILED_MEMORY;
+
+enum ADDRESS_TYPE
+{
+	AT_VIRTUAL,
+	AT_PHYSICAL
+};
+
+typedef struct INITALIZE_WITH_REFERENCE
+{
+	bool Enabled;
+	ADDRESS_TYPE AddressType;
+	uint64_t Alignment;
+} *PINITALIZE_WITH_REFERENCE;
+
+typedef struct INTERRUPTIBILITY_STATE
+{
+	uint32_t BlockingBySti : 1;
+	uint32_t BlockingByMovSS : 1;
+	uint32_t BlockingBySMI : 1;
+	uint32_t BlockingByNMI : 1;
+	uint32_t EnclaveInterruption : 1;
+	uint32_t Reserved : 27; // remaining bits
+};
+
+typedef struct PENDING_DEBUG_EXCEPTIONS
+{
+	uint64_t Breakpoint0 : 1; // corresponds to B0
+	uint64_t Breakpoint1 : 1;
+	uint64_t Breakpoint2 : 1;
+	uint64_t Breakpoint3 : 1;
+	uint64_t Reserved1 : 8;
+	uint64_t BreakpointEnabled : 1;
+	uint64_t DebugExceptionBySingleStep : 1;
+	uint64_t Reserved2 : 1;
+	uint64_t RestrictedTransactionalMemoryException : 1;
+	uint64_t Reserved3 : 16;
+};
+
+typedef struct GUEST_INTERRUPT_STATUS
+{
+	uint8_t RequestingVirtualMemory;
+	uint8_t ServiceingVirtualMemory;
+};
+
+typedef struct GDT_SEGMENT_REGISTER // a segment register thats linked to the GDT (its descriptor is located in GDT so its derived from GDT)
+{
+	uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
+	uint64_t BaseAddress; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+	uint32_t SegmentLimit; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+	uint32_t AccessRights; // invisible part, inherited from Segment Descriptor pointed to by the Selector field into GTD/LDT
+};
+
+typedef struct GLOBAL_DESCRIPTOR_TABLE_REGISTER
+{
+	uint64_t BaseAddress;
+	uint32_t Limit;
+};
+
+typedef struct INTERRUPT_DESCRIPTOR_TABLE_REGISTER
+{
+	uint64_t BaseAddress;
+	uint32_t Limit;
+};
+
+typedef struct PIN_BASED_VM_EXECUTION_CONTROLS
+{
+	uint32_t ExternalInterruptHandling : 1;
+	uint32_t Reserved1 : 2;
+	uint32_t NMIExiting : 1;
+	uint32_t Reserved2 : 1;
+	uint32_t VirtualNMIs : 1;
+	uint32_t ActivateVMXPreEmptionTimer : 1;
+	uint32_t ProcessPostedInterrupts : 1;
+	uint32_t Reserved3 : 24;
+};
+
+typedef struct PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+{
+	uint32_t Reserved1 : 2;
+	uint32_t InterruptWindowExiting : 1;
+	uint32_t UseTSCOffsetting : 1; // used to spoof TIME_STAMP_COUNTER MSR
+	uint32_t Reserved2 : 3;
+	uint32_t HLTExiting : 1;
+	uint32_t Reserved3 : 1;
+	uint32_t INVLPGExiting : 1;
+	uint32_t MWAITExiting : 1;
+	uint32_t RDPMCExiting : 1;
+	uint32_t RDTSCExiting : 1;
+	uint32_t Reserved4 : 2;
+	uint32_t CR3LoadExiting : 1;
+	uint32_t CR3StoreExiting : 1;
+	uint32_t ActivateTeritaryControls : 1;
+	uint32_t Reserved5 : 1;
+	uint32_t CR8LoadExiting : 1;
+	uint32_t CR8StoreExiting : 1;
+	uint32_t UseTPRShadowing : 1;
+	uint32_t NMIWindowExiting : 1;
+	uint32_t MovDebugRegisterExiting : 1;
+	uint32_t UnconditionalIOExiting : 1;
+	uint32_t UseIOBitmaps : 1;
+	uint32_t Reserved6 : 1;
+	uint32_t MonitorTrapFlag : 1;
+	uint32_t UseMSRBitmaps : 1;
+	uint32_t MonitorExiting : 1;
+	uint32_t PauseExiting : 1;
+	uint32_t ActivateSecondaryControls : 1;
+};
+
+typedef struct SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+{
+	uint32_t VirtualizeAPICAccesses : 1;
+	uint32_t EnableEPT : 1;
+	uint32_t DescriptorTableExiting : 1;
+	uint32_t EnableRDTSCP : 1;
+	uint32_t VirtualizeX2APICMode : 1;
+	uint32_t EnableVPID : 1;
+	uint32_t WBINVDExiting : 1;
+	uint32_t UnrestrictedGuest : 1;
+	uint32_t APICRegisterVirtualization : 1;
+	uint32_t VirtualInterruptDelivery : 1;
+	uint32_t PauseLoopExiting : 1;
+	uint32_t RDRANDExiting : 1;
+	uint32_t EnableINVPCID : 1;
+	uint32_t EnableVMFunctions : 1;
+	uint32_t VMCSShadowing : 1;
+	uint32_t EnableENCLSExiting : 1;
+	uint32_t RDSEEDExiting : 1;
+	uint32_t EnablePageModificationLog : 1;
+	uint32_t EPTVirtualizationExceptions : 1; // probably best to keep this off
+	uint32_t ConcelVMXFromProcessorTrace : 1; // probably best to turn this on
+	uint32_t EnableXSAVESAndXRSTORS : 1;
+	uint32_t PASIDTranslation : 1;
+	uint32_t ModeBasedExecuteControlForEPT : 1;
+	uint32_t SubpageWritePermissionForEPT : 1;
+	uint32_t IntelProcessorTraceUsesGuestPhysicalAddresses : 1;
+	uint32_t UseTSCScaling : 1;
+	uint32_t EnableUserPauseAndWait : 1;
+	uint32_t EnablePConfig : 1;
+	uint32_t ENCLVExiting : 1;
+	uint32_t Reserved : 3;
+};
+
+typedef struct TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
+{
+	uint32_t LoadIWKeyExiting : 1;
+	uint32_t EnableHLAT : 1;
+	uint32_t EPTPageWritingControl : 1;
+	uint32_t GuestPagingVerification : 1;
+	uint32_t IPITranslation : 1;
+	uint32_t Reserved : 27;
+};
+
+typedef struct EXCEPTION_BITMAP
+{
+	uint32_t Vector0 : 1;
+	uint32_t Vector1 : 1;
+	uint32_t Vector2 : 1;
+	uint32_t Vector3 : 1;
+	uint32_t Vector4 : 1;
+	uint32_t Vector5 : 1;
+	uint32_t Vector6 : 1;
+	uint32_t Vector7 : 1;
+	uint32_t Vector8 : 1;
+	uint32_t Vector9 : 1;
+	uint32_t Vector10 : 1;
+	uint32_t Vector11 : 1;
+	uint32_t Vector12 : 1;
+	uint32_t Vector13 : 1;
+	uint32_t Vector14 : 1;
+	uint32_t Vector15 : 1;
+	uint32_t Vector16 : 1;
+	uint32_t Vector17 : 1;
+	uint32_t Vector18 : 1;
+	uint32_t Vector19 : 1;
+	uint32_t Vector20 : 1;
+	uint32_t Vector21 : 1;
+	uint32_t Vector22 : 1;
+	uint32_t Vector23 : 1;
+	uint32_t Vector24 : 1;
+	uint32_t Vector25 : 1;
+	uint32_t Vector26 : 1;
+	uint32_t Vector27 : 1;
+	uint32_t Vector28 : 1;
+	uint32_t Vector29 : 1;
+	uint32_t Vector30 : 1;
+	uint32_t Vector31 : 1;
+};
+
+typedef struct TPR_THRESHOLD
+{
+	uint32_t Threshold : 3;
+	uint32_t Value : 3;
+	uint32_t Reserved : 26;
+};
+
+typedef struct EOI_EXIT_BITMAP
+{
+	uint64_t EOIExit0;
+	uint64_t EOIExit1;
+	uint64_t EOIExit2;
+	uint64_t EOIExit3;
+};
+
+typedef struct POSTED_INTERRUPT_NOTIFICATION_VECTOR
+{
+	uint8_t InterruptVector;
+	uint8_t Reserved;
+};
+
+typedef struct MSR_BITMAPS // indexes are per bit, allowing an insane amount
+{
+	uint64_t ReadBitmapLowMsrs; // (MSR Bitmap BaseAddress), MSR Values checked for this value: 0000 - 1FFF
+	uint64_t ReadBitmapHighMsrs; // (MSR Bitmap BaseAddress + 1024), MSRS Values checked for this value: C0000000 - C0001FFF
+	uint64_t WriteBitmapLowMsrs; // (MSR Bitmap BaseAddress + 2048), MSR Values checked for this value: 0000 - 1FFF
+	uint64_t WriteBitmapHighMsrs; // (MSR Bitmap BaseAddress + 3072), MSRS Values checked for this value: C0000000 - C0001FFF
+};
+
+typedef struct EXTENDEND_PAGE_TABLE_POINTER
+{
+	uint64_t EPTPagingStructureMemoryType : 3;
+	uint64_t EPTPageWalklength : 2; // minus 1 the real value of the page walk length = this value
+	uint64_t AccessedAndDirtyFlags : 1;
+	uint64_t Reserved1 : 4;
+	uint64_t EPT_PML4TableAndReservedBits : 54; // the physical address width is determined by cpuid but can MAX OUT at 52, this contains the physical address of the EPT PML4 Table and all bits beyond the physical addr width are reserved
+};
+
+typedef struct VM_FUNCTION_CONTROLS
+{
+	uint64_t EPTPSwitching : 1;
+	uint64_t Reserved : 63; // bruh lol
+};
+
+typedef struct CONTROLS_FOR_VIRTUALIZATION_EXCEPTIONS
+{
+	uint64_t VirtualilizationExceptionInformationAddress; // EPT Violation physical address 
+	uint16_t EPTPTableIndex; // not fully sure if this field is used by something to actually index into the EPTPTable outside of exception shit
+};
+
+typedef struct SUB_PAGE_PERMISSION_TABLE_POINTER
+{
+	uint64_t Reserved : 12;
+	uint64_t PhysicalAddressOfRootSSPTableAndReservedBits : 52; // max physical address width then past that is all reserved bits
+};
+
+typedef struct HYPERVISOR_MANAGED_LINEAR_ADDRESS_TRANSLATION_POINTER // HLATP
+{
+	uint64_t Reserved1 : 3;
+	uint64_t PageLevelWriteThrough : 1;
+	uint64_t PageLevelCacheDisable : 1;
+	uint64_t Reserved2 : 7;
+	uint64_t GuestPhysicalAddressOfFirstPagingStructureAndReservedBits : 52; // this would be the physical address of the PML4/PML5 Table, all bits passed the physical address width are reserved
+};
+
+typedef struct PASID_TRANSLATIONS
+{
+	uint64_t LowPASIDDirectoryPhysicalAddress;
+	uint64_t HighPasidDirectoryPhysicalAddress;
+};
+
+typedef struct PRIMARY_VM_EXIT_CONTROLS
+{
+	uint32_t Reserved1 : 2;
+	uint32_t SaveDebugControls : 1;
+	uint32_t Reserved2 : 6;
+	uint32_t HostAddressSpaceSize : 1;
+	uint32_t Reserved3 : 2;
+	uint32_t Load_IA32_PERF_GLOBAL_CTRL : 1;
+	uint32_t Reserved4 : 2;
+	uint32_t AcknowledgeInterruptOnExit : 1;
+	uint32_t Reserved5 : 2;
+	uint32_t Save_IA32_PAT : 1;
+	uint32_t Load_IA32_PAT : 1;
+	uint32_t Save_IA32_EFER : 1;
+	uint32_t Load_IA32_EFER : 1;
+	uint32_t SaveVMXpreemptionTimerValue : 1;
+	uint32_t Clear_IA32_BNDCFGS : 1;
+	uint32_t ConcealVMXFromProcessorTrace : 1;
+	uint32_t Clear_IA32_RTIT_CTL : 1;
+	uint32_t Clear_IA32_LBR_CTL : 1;
+	uint32_t Clear_UINV : 1;
+	uint32_t Load_CET_State : 1;
+	uint32_t Load_PKRS : 1;
+	uint32_t Save_IA32_PERF_GLOBAL_CTL : 1;
+	uint32_t ActivateSecondaryControls : 1;
+};
+
+typedef struct SECONDARY_VM_EXIT_CONTROLS
+{
+	uint64_t Reserved; // intel has nothing defined here
+};
+
+typedef struct MSR_ENTRY
+{
+	uint32_t MSRIndex;
+	uint32_t Reserved;
+	uint64_t MSRData;
+};
+
+typedef struct VM_ENTRY_CONTROLS
+{
+	uint32_t Reserved1 : 2;
+	uint32_t LoadDebugControls : 1;
+	uint32_t Reserved2 : 6;
+	uint32_t EntryToSMM : 1;
+	uint32_t DeactivateDualMonitorTreatment : 1;
+	uint32_t Reserved3 : 1;
+	uint32_t Load_IA32_PERF_GLOBAL_CTRL : 1;
+	uint32_t Load_IA32_PAT : 1;
+	uint32_t Load_IA32_EFER : 1;
+	uint32_t Load_IA32_BNDCFGS : 1;
+	uint32_t ConcealVMXFromProcessorTrace : 1;
+	uint32_t Load_RTIT_CTL : 1;
+	uint32_t Load_UINV : 1;
+	uint32_t Load_CET_State : 1;
+	uint32_t Load_Guest_IA32_LBR_CTL : 1;
+	uint32_t Load_PKRS : 1;
+	uint32_t Reserved4 : 10;
+};
+
+typedef struct VM_ENTRY_INTERRUPTION_INFORMATION_FIELD
+{
+	uint32_t VectorOfInterruptOrException : 8; // entry thats used in the IDT
+	uint32_t InterruptionType : 3; // usually should be Hardware Breakpoint, cannot be #BP, #OF or #DB
+	uint32_t DeliverErrorCode : 1; // determines if an error code is pushed onto the guest stack (???)
+	uint32_t Reserved2 : 19;
+	uint32_t Valid : 1; // must be set, cleared on every vm exit
+};
+
+typedef struct EXIT_REASON
+{
+	uint32_t BasicExitReason : 16;
+	uint32_t Reserved1 : 1;
+	uint32_t Reserved2 : 10;
+	uint32_t EnclaveModeVMExit : 1;
+	uint32_t PendingMTFExit : 1;
+	uint32_t VmExitFromRootOperation : 1;
+	uint32_t NotCurrentlyDefined : 1;
+	uint32_t VmEntryFailure : 1;
+};
+
+typedef struct VM_EXIT_INTERRUPTION_INFORMATION
+{
+	uint32_t VectorOfInterruptOrException : 8;
+	uint32_t InterruptionType : 3;
+	uint32_t ErrorCodeValid : 1;
+	uint32_t NMIUnblocking : 1;
+	uint32_t Reserved : 19;
+	uint32_t Valid : 1;
+};
+
+typedef struct IDT_VECTORING_INFORMATION
+{
+	uint32_t VectorOfInterruptOrException : 8;
+	uint32_t InterruptionType : 3;
+	uint32_t ErrorCodeValid : 1;
+	uint32_t Reserved : 19;
+	uint32_t Valid : 1;
+};
+
+typedef struct INSTRUCTION_EXCEPTION_VM_EXITS
+{
+	uint32_t VmExitInstructionLength;
+	uint32_t VmExitInstructionInformation;
+};
+
+typedef struct VM_CONTROL_STRUCTURE
+{
+	uint32_t RevisionId : 31;
+	uint32_t Reserved : 1;
+	uint32_t VmcsAbortIndicator;
+	struct
+	{
+		uint64_t CR0;
+		uint64_t CR3;
+		uint64_t CR4;
+		uint64_t DR7;
+		uint64_t RSP;
+		uint64_t RIP;
+		uint64_t RFLAGS;
+		GDT_SEGMENT_REGISTER CS;
+		GDT_SEGMENT_REGISTER SS;
+		GDT_SEGMENT_REGISTER DS;
+		GDT_SEGMENT_REGISTER ES;
+		GDT_SEGMENT_REGISTER FS;
+		GDT_SEGMENT_REGISTER GS;
+		GDT_SEGMENT_REGISTER LDTR;
+		GDT_SEGMENT_REGISTER TR;
+		GLOBAL_DESCRIPTOR_TABLE_REGISTER GDTR;
+		INTERRUPT_DESCRIPTOR_TABLE_REGISTER IDTR;
+		uint64_t IA32_DEBUGCTL;
+		uint32_t IA32_SYSENTER_CS;
+		uint64_t IA32_SYSENTER_ESP;
+		uint64_t IA32_SYSENTER_EIP;
+		uint64_t IA32_PERF_GLOBAL_CTRL;
+		uint64_t IA32_PAT;
+		uint64_t IA32_EFER;
+		uint64_t IA32_BNDCFGS;
+		uint64_t IA32_RTIT_CTL;
+		uint64_t IA32_LBR_CTL;
+		uint64_t IA32_S_CET;
+		uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
+		uint64_t IA32_PKRS;
+		uint64_t SSP; // shadow stack pointer (1 setting of PKRS)
+		uint32_t SMBASE; // base of SMRAM image
+		uint32_t ActivityState;
+		INTERRUPTIBILITY_STATE InterruptibilityState;
+		PENDING_DEBUG_EXCEPTIONS PendingDebugExceptions;
+		uint64_t VMCSLinkPointer;
+		uint32_t VMXPreEmptionTimer;
+		uint64_t PDPTE0;
+		uint64_t PDPTE1;
+		uint64_t PDPTE2;
+		uint64_t PDPTE3;
+		GUEST_INTERRUPT_STATUS GuestInterruptStatus;
+		uint16_t PMLIndex;
+	} GuestStateArea;
+	struct
+	{
+		uint64_t CR0;
+		uint64_t CR3;
+		uint64_t CR4;
+		uint64_t RSP;
+		uint64_t RIP;
+		uint16_t CS;
+		uint16_t SS;
+		uint16_t DS;
+		uint16_t ES;
+		uint16_t FS;
+		uint16_t GS;
+		uint16_t TR;
+		uint64_t FSBaseAddress;
+		uint64_t GSBaseAddress;
+		uint64_t TRBaseAddress;
+		uint64_t GDTRBaseAddress;
+		uint64_t IDTRBaseAddress;
+		uint32_t IA32_SYSENTER_CS;
+		uint64_t IA32_SYSENTER_ESP;
+		uint64_t IA32_SYSENTER_EIP;
+		uint64_t IA32_PERF_GLOBAL_CTRL;
+		uint64_t IA32_PAT;
+		uint64_t IA32_EFER;
+		uint64_t IA32_S_CET;
+		uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
+		uint64_t IA32_PKRS;
+		uint64_t SSP; // shadow stack pointer
+	} HostStateArea;
+	struct
+	{
+		PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls;
+		PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExecutionControls;
+		SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS SecondaryProcessorBasedVmExecutionControls;
+		TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS TeritaryProcessorBasedVmExecutionControls;
+		EXCEPTION_BITMAP ExceptionBitmap;
+		uint64_t TSCOffset;
+		uint64_t TSCMultiplier;
+		uint64_t CR0GuestHostMask;
+		uint64_t CR4GuestHostMask;
+		uint64_t CR0ReadShadow;
+		uint64_t CR4ReadShadow;
+		uint64_t CR3TargetValue1;
+		uint64_t CR3TargetValue2;
+		uint64_t CR3TargetValue3;
+		uint64_t CR3TargetValue4;
+		uint64_t CR3TargetCount;
+		uint64_t APICAccessAddress;
+		uint64_t VirtualAPICAddress;
+		TPR_THRESHOLD TPRThreshold;
+		EOI_EXIT_BITMAP EOIExitBitmap;
+		POSTED_INTERRUPT_NOTIFICATION_VECTOR PostedInterruptNotificationVector;
+		uint64_t PostedInterruptDescriptorPhysicalAddress;
+		uint64_t PostedInterruptDescriptorPointerTablePhysicalAddress;
+		uint16_t LastPostedInterruptDescriptorPointerIndex; // contains the index of the last entry in the PID Table
+		MSR_BITMAPS MsrsBitmap;
+		uint64_t ExecutiveVMCSPointer; // used in SMM interrupts & SMM, SMM Vm exits also use this field
+		EXTENDEND_PAGE_TABLE_POINTER ExtendedPageTablePointer; // base address of EPT PML4 Table (and some other bits for info)
+
+		// === past this point most of the fields i have zero clue about, just copying the format atp === //
+		uint16_t VirtualProcessorIdentifier;
+		uint32_t PLEGap;
+		uint32_t PLEWindow;
+		VM_FUNCTION_CONTROLS VmFunctionControls;
+		uint64_t EPTPTable; // address pointing to a single page containing 512 pointers (4096 / 8) that are all Extended Page Table Pointer's
+		uint64_t VMREADBitmapPhysicalAddress; // points to a page
+		uint64_t VMWRITEBitmapPhysicalAddress; // points to a page
+		uint64_t ENCLSExitingBitmap;
+		uint64_t ENCLVExitingBitmap;
+		uint64_t PCONFIGExitingBitmap;
+		uint64_t PMLAddress; // 4kb aligned (virtual?) address (physical address is not specified so idk) of the Page Modification Log, consiting of 512 entries (4096 / 8)
+		CONTROLS_FOR_VIRTUALIZATION_EXCEPTIONS ControlsForVirtualizationExceptions;
+		uint64_t XSSExitingBitmap;
+		SUB_PAGE_PERMISSION_TABLE_POINTER SubPagePermissionTablePointer;
+		HYPERVISOR_MANAGED_LINEAR_ADDRESS_TRANSLATION_POINTER HypervisorManagedLinearAddressTranslationPointer;
+		PASID_TRANSLATIONS PASIDTranslations;
+	} VmExectionControlFields;
+	struct
+	{
+		PRIMARY_VM_EXIT_CONTROLS PrimaryVmExitControls;
+		SECONDARY_VM_EXIT_CONTROLS SecondaryVmExitControls;
+		uint32_t VmExitMSRStoreCount;
+		uint64_t VmExitMSRStorePhysicalAddress; // pointer to a 4KB aligned physical address that constitutes 2 pages (512 * 16)
+		uint32_t VmExitMSRLoadCount;
+		uint64_t VmExitMSRLoadPhysicalAddress; // pointer to a 4KB aligned physical address that constitutes 2 pages (512 * 16)
+	} VmExitControlFields;
+	struct
+	{
+		VM_ENTRY_CONTROLS VmEntryControls;
+		uint32_t VmEntryMSRLoadCount;
+		uint64_t VmEntryLoadMSRPhysicalAddress;
+		VM_ENTRY_INTERRUPTION_INFORMATION_FIELD VmEntryInterruptionInformationField;
+		uint32_t VmEntryExceptionErrorCode; // vm entry event-injection error code
+		uint32_t VmEntryInstructionLength; // determine the value of RIP pushed onto the stack (probably the RSP of the host state or guest state)
+	} VmEntryControlFields;
+	struct
+	{
+		EXIT_REASON ExitReason;
+		uint64_t ExitQualification;
+		uint64_t GuestLinearAddress; // used in some other violations (check docs)
+		uint64_t GuestPhysicalAddress; // used in EPT violations
+		VM_EXIT_INTERRUPTION_INFORMATION VmExitInterruptionInformation;
+		uint32_t VmExitInterruptionErrorCode;
+		IDT_VECTORING_INFORMATION IDTVectoringInformation;
+		uint32_t IDTVectoringErrorCode;
+		INSTRUCTION_EXCEPTION_VM_EXITS InstructionExceptionVmExits; // vmexits caused by certain instructions
+		uint64_t IORCX;
+		uint64_t IORSI;
+		uint64_t IORDI;
+		uint64_t IORIP;
+		uint32_t VMInstructionErrorField; // not used for VM Exits, instead its used for "errors encountered by a non faulting execution of one of the VMX Instructions"
+	} VmExitInformationFields;
+} *PVM_CONTROL_STRUCTURE;
+
+typedef enum ACCESS_TYPE
+{
+	AC_FULL,
+	AC_HIGH
+};
+
+typedef enum FIELD_TYPE
+{
+	FT_CONTROL,
+	FT_VM_EXIT_INFORMATION,
+	FT_GUEST_STATE,
+	FT_HOST_STATE
+};
+
+typedef enum FIELD_WIDTH
+{
+	FW_16,
+	FW_64,
+	FW_32,
+	FW_NATURAL
+};
+
+typedef struct VM_OPERAND_ENCODING_FIELD
+{
+	ACCESS_TYPE AccessType : 1;
+	uint32_t Index : 9;
+	FIELD_TYPE FieldType : 2;
+	uint32_t Reserved1 : 1; // must be zero
+	FIELD_WIDTH FieldWidth : 2;
+	uint32_t Reserved2 : 17; // must be zero
+}*PVM_OPERAND_ENCODING_FIELD;
+
+constexpr VM_OPERAND_ENCODING_FIELD CreateVmOperandEncodingFieldFromVMCSOffset(uint16_t Offset)
+{
+	return {};
+}
+
+typedef struct VMX_OPERATION
+{
+	PVOID Aligned4KBVirtualReferenceToVMCS;
+	PVM_CONTROL_STRUCTURE VmControlStructure;
+	bool VmLaunchError;
+};

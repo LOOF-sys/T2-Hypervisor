@@ -1,4 +1,3 @@
-#pragma once
 #include <ntifs.h>
 #include <windef.h>
 #include <ntstrsafe.h>
@@ -18,6 +17,8 @@ typedef struct VM_CONTROL_STRUCTURE* PVM_CONTROL_STRUCTURE;
 #define CPP_COMPATABILITY
 #endif
 
+#define ExitThread(Code) PsTerminateSystemThread(Code);
+
 namespace Functions
 {
 	// asm functions
@@ -29,6 +30,8 @@ namespace Functions
 	extern "C" bool start_vm();
 	extern "C" uint64_t readvmxbasic();
 	extern "C" uint8_t getphysicaladdresswidth();
+	extern "C" void getidt(PDESCRIPTOR_TABLE_REGISTER IDT);
+	extern "C" bool supportsx2apic();
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);
@@ -36,8 +39,8 @@ namespace Functions
 	void DeallocateAllDriverMemory();
 	bool InitalizeGlobalMemoryTables();
 	PVOID AllocateMemory(POOL_TYPE AllocationProtect, uint64_t Size);
-	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });
-	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL });
+	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL, 0x1000 });
+	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL, 0x1000 });
 	PVOID GetPhysicalAddressFromVirtual(PVOID VirtualAddress);
 	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure);
 	uint64_t ReadVMCS(VM_OPERAND_ENCODING_FIELD EncodingField);

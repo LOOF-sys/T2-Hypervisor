@@ -2,6 +2,7 @@
 #include "Functions/Functions.hpp"
 #include "vmx/vmx.hpp"
 #include "Hypervisor/Hypervisor.hpp"
+#include "Functions/Debug.hpp"
 using namespace Functions;
 
 HANDLE Thread = {};
@@ -16,18 +17,38 @@ void DriverUnload(PDRIVER_OBJECT DriverObject)
 
 void MainFunction(PVOID Args)
 {
+	USING_STDCOUT;
 	if (!InitalizeGlobalMemoryTables())
 	{
-		DbgPrintEx(0, 0, "Memory Tables could not be created\n");
+		std_cout << "Memory Tables could not be created" << std_endl;
 		return;
 	}
 
-	// send out an IPI to all processors and place them all in VM operation
+#if (LM_HYPERVISOR)
+	if (!HV::CreateHostHypervisor())
+	{
+		std_cout << "Failed to create hypervisor" << std_endl;
+		return;
+	}
+#elif (LM_VIRTUAL_MACHINE)
+	DbgPrintEx(0, 0, "Virtual Machine creation isnt supported yet\n");
+#else
+	if (!HV::CreateHostHypervisor())
+	{
+		std_cout << "Failed to create hypervisor" << std_endl;
+		return;
+	}
+	std_cout << "x2 APIC Mode: " << supportsx2apic() << std_endl;
+	DeallocateAllDriverMemory();
+	ExitThread(0);
+	return;
+#endif
 
 	while (ActiveProcessors > 0) continue;
-	DbgPrintEx(0, 0, "VMM Processor shutdown\n");
+	std_cout << "VMM Processor shutdown" << std_endl;
 	__vmx_off();
 	DeallocateAllDriverMemory();
+	ExitThread(0);
 	return;
 }
 

@@ -5,6 +5,10 @@
 #include <wdm.h>
 #include <intrin.h>
 
+// launch modes (neither for test mode)
+#define LM_HYPERVISOR 0
+#define LM_VIRTUAL_MACHINE 0
+
 #define TEST_MODE 1
 #define ArraySize(array) (sizeof(array) / sizeof(array[0]))
 #define PAGE_SIZE 0x1000
@@ -34,6 +38,7 @@
 #define UPPER_QWORD(value) (value >> 32)
 #define UPPER_DWORD(value) (value >> 16)
 #define InitalizeVmOperandEncodingField(Field, accessType, index, fieldType, fieldWidth) Field.AccessType = accessType; Field.Index = index; Field.FieldType = fieldType; Field.FieldWidth = fieldWidth
+#define USING_STDCOUT std::ostream std_cout; std::nl_specifier std_endl
 
 #if (TEST_MODE)
 #define DbgPrintEx DbgPrintEx
@@ -41,6 +46,7 @@
 #define DbgPrintEx()
 #endif
 
+// when using these as specifiers for bits, they will take the full size of the type and use the specified bits only in it, so its important to use the right type as the size and not incorrect types
 #if (!defined CPP_COMPATABILITY)
 typedef unsigned char uint8_t;
 typedef unsigned short uint16_t;
@@ -53,12 +59,14 @@ typedef long long int64_t;
 #define CPP_COMPATABILITY
 #endif
 
-__forceinline uint64_t rol(uint64_t Value, uint64_t Rotation)
+template <typename AutoType>
+__forceinline AutoType rol(AutoType Value, uint16_t Rotation)
 {
 	return ((Value << Rotation) | (Value >> ((sizeof(Value) * 8) - Rotation)));
 }
 
-__forceinline uint64_t ror(uint64_t Value, uint64_t Rotation)
+template <typename AutoType>
+__forceinline AutoType ror(AutoType Value, uint16_t Rotation)
 {
 	return ((Value >> Rotation) | (Value << ((sizeof(Value) * 8) - Rotation)));
 }
@@ -646,6 +654,7 @@ typedef struct INITALIZE_WITH_REFERENCE
 {
 	bool Enabled;
 	ADDRESS_TYPE AddressType;
+	uint64_t Alignment;
 } *PINITALIZE_WITH_REFERENCE;
 
 typedef struct INTERRUPTIBILITY_STATE
@@ -1208,3 +1217,102 @@ typedef struct VMX_OPERATION
 	PVM_CONTROL_STRUCTURE VmControlStructure;
 	bool VmLaunchError;
 };
+
+typedef struct DESCRIPTOR_TABLE_REGISTER
+{
+	uint16_t Limit;
+	uint64_t BaseAddress;
+}* PDESCRIPTOR_TABLE_REGISTER;
+
+typedef enum HYPERVISOR_ERROR_CODES
+{
+	HV_OUT_OF_MEMORY,
+};
+
+typedef struct IDT_INTERRUPT_ENTRY64
+{
+	uint16_t Offset1;
+	uint16_t SegementSelector; // selector that points to the Code Segment Descriptor
+	uint16_t Reserved1 : 5;
+	uint16_t Unk1 : 3; // set to 
+	uint16_t Unk2 : 3; // set to 7 (111)
+	uint16_t Size : 1; // 0 = 16, 1 = 32
+	uint16_t DPL : 2;
+	uint16_t Present : 1;
+	uint16_t Offset2;
+}*PIDT_INTERRUPT_ENTRY64;
+
+typedef struct IDT_INTERRUPT_ENTRY128
+{
+	uint16_t Offset1;
+	uint16_t SegmentSelector;
+	uint16_t IST : 3;
+	uint16_t Unk1 : 5;
+	uint16_t Type : 4;
+	uint16_t Unk2 : 1;
+	uint16_t DPL : 2;
+	uint16_t Present : 1;
+	uint16_t Offset2;
+	uint32_t Offset3;
+	uint32_t Reserved;
+}* PIDT_INTERRUPT_ENTRY128;
+
+namespace std
+{
+	class nl_specifier
+	{
+	public:
+		nl_specifier() {};
+	};
+
+	class ostream
+	{
+	public:
+		ostream() {};
+		ostream operator<<(LPCSTR String)
+		{
+			DbgPrintEx(0, 0, String);
+			return *this;
+		}
+		ostream operator<<(uint64_t Number)
+		{
+			DbgPrintEx(0, 0, "%llu", Number);
+			return *this;
+		}
+		ostream operator<<(uint32_t Number)
+		{
+			DbgPrintEx(0, 0, "%lu", Number);
+			return *this;
+		}
+		ostream operator<<(int Number)
+		{
+			DbgPrintEx(0, 0, "%i", Number);
+			return *this;
+		}
+		ostream operator<<(bool Value)
+		{
+			DbgPrintEx(0, 0, (Value ? "true" : "false"));
+			return *this;
+		}
+		ostream operator<<(double Number)
+		{
+			DbgPrintEx(0, 0, "%.6f", Number);
+			return *this;
+		}
+		ostream operator<<(char Char)
+		{
+			DbgPrintEx(0, 0, "%c", Char);
+			return *this;
+		}
+		ostream operator<<(PVOID Pointer)
+		{
+			DbgPrintEx(0, 0, "%p", Pointer);
+			return *this;
+		}
+		ostream operator<<(nl_specifier)
+		{
+			DbgPrintEx(0, 0, "\n");
+			return *this;
+		}
+	};
+}

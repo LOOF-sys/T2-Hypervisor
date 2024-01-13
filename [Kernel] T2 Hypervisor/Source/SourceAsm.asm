@@ -77,6 +77,19 @@ and rax, 0FFh
 ret
 getphysicaladdresswidth endp
 
+supportsx2apic proc
+mov rax, 1
+cpuid
+and rcx, 200000h
+cmp rcx, 0
+jz zero
+mov rax, 1
+ret
+zero:
+mov rax, 0
+ret
+supportsx2apic endp
+
 get_vmcs proc
 sub rsp, 8
 vmptrst qword ptr [rsp]
@@ -94,6 +107,11 @@ error:
 mov rax, 0
 ret
 start_vm endp
+
+getidt proc
+sidt qword ptr [rcx]
+ret
+getidt endp
 
 DebugBreakpoint proc ; 1 parameter moved to rcx to signify the error reason
 int 3

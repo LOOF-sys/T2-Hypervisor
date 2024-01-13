@@ -98,6 +98,7 @@
       <FavorSizeOrSpeed>Neither</FavorSizeOrSpeed>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
     <Link>
       <EntryPointSymbol>DriverEntry</EntryPointSymbol>
@@ -120,10 +121,17 @@
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Source\Communication\Communication.cpp" />
+    <ClCompile Include="Source\Functions\Functions.cpp" />
     <ClCompile Include="Source\Source.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Communication\Communication.hpp" />
+    <ClInclude Include="Source\Functions\Functions.hpp" />
     <ClInclude Include="Source\Source.hpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <MASM Include="Source\SourceAsm.asm" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
