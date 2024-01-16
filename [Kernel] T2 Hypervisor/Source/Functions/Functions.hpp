@@ -32,6 +32,9 @@ namespace Functions
 	extern "C" uint8_t getphysicaladdresswidth();
 	extern "C" void getidt(PDESCRIPTOR_TABLE_REGISTER IDT);
 	extern "C" bool supportsx2apic();
+	extern "C" void disable_interrupts();
+	extern "C" void enable_interrupts();
+	extern "C" uint64_t __readrsp();
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);
@@ -45,4 +48,6 @@ namespace Functions
 	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure);
 	uint64_t ReadVMCS(VM_OPERAND_ENCODING_FIELD EncodingField);
 	NTSTATUS CreateThread(PHANDLE Thread, KSTART_ROUTINE EntryPoint, PVOID Arguments);
+	PVOID ToCanocialVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
+	PVOID ToNonCanonicalVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 }

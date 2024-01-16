@@ -73,26 +73,25 @@ namespace vmx
 			// this wont even work cause you need to use vmread to read values from a vmcs
 			DbgPrintEx(0, 0, "(vmclear) VMCS Error Caught: (cannot display error because vmread is not implemented)\n");
 			__vmx_off();
-			DecrementActiveProcessors();
 			return false;
 		}
 
 		// vmx successful
 		DbgPrintEx(0, 0, "Vmx Operation successfully shutdown\n");
 		__vmx_off();
-		DecrementActiveProcessors();
 		return true;
 	}
 
 	bool EnterVmxOperation(VMX_OPERATION VmxOperationInfo)
 	{
-		IncrementActiveProcessors();
 		uint64_t Code = 0;
 		if (!ASM_SUCCESS(Code = start_vm()))
 		{
 			VmxOperationInfo.VmLaunchError = true;
 			DbgPrintEx(0, 0, "vmlaunch error has occured, passing control to shutdown handler\n");
-			return ExitVmxOperation(VmxOperationInfo);
+			if (!ExitVmxOperation(VmxOperationInfo)) DbgPrintEx(0, 0, "Somehow failed to remove the vmcs\n");
+			return false;
 		}
+		return true;
 	}
 }

@@ -12,3 +12,9 @@ typedef enum VMCALL_OPERATIONS
 	VMCALL_PAGECLOAK,
 	VMCALL_CHANGE_PAGE_RWX
 };
+
+// vmcall namespace
+namespace vmc
+{
+
+}

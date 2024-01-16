@@ -1,4 +1,41 @@
+extern IpiHandler
+
 .code
+pushaq MACRO
+    push rax
+    push rcx
+    push rdx
+    push rbx
+    push rbp
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+ENDM
+
+popaq MACRO
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rbx
+    pop rdx
+    pop rcx
+    pop rax
+ENDM
 
 enable_vmx proc
 mov r8, rcx ; store argument
@@ -90,6 +127,16 @@ mov rax, 0
 ret
 supportsx2apic endp
 
+disable_interrupts proc
+cli
+ret
+disable_interrupts endp
+
+enable_interrupts proc
+sti
+ret
+enable_interrupts endp
+
 get_vmcs proc
 sub rsp, 8
 vmptrst qword ptr [rsp]
@@ -117,5 +164,10 @@ DebugBreakpoint proc ; 1 parameter moved to rcx to signify the error reason
 int 3
 ret
 DebugBreakpoint endp
+
+ipi_return proc
+xor rax, rax
+ret
+ipi_return endp
 
 end

@@ -4,6 +4,21 @@
 #define DriverDirectoryA(drivername) "\\SystemRoot\\System32\\drivers\\"##drivername
 #define DriverDirectoryW(drivername) L"\\SystemRoot\\System32\\drivers\\"##drivername
 #define InitalizeReferenceInDetailedMemory(Target, DetailedMemory) Target.Reference.VirtualAddress = DetailedMemory.VirtualAddress; Target.Reference.PhysicalAddress = DetailedMemory.PhysicalAddress; Target.Reference.AlignedVirtualAddr = DetailedMemory.AlignedVirtualAddr; Target.Reference.AlignedPhysicalAddr = DetailedMemory.AlignedPhysicalAddr
+#define ExitThread(Code) PsTerminateSystemThread(Code);
+
+// asm functions
+extern "C" int enable_vmx(PVOID VmxOnRegion);
+extern "C" void DebugBreakpoint(LPCSTR Reason);
+extern "C" int set_vmcs(PVOID ControlStructure);
+extern "C" int remove_vmcs(PVOID ControlStructure);
+extern "C" PVOID get_vmcs();
+extern "C" bool start_vm();
+extern "C" uint64_t readvmxbasic();
+extern "C" uint8_t getphysicaladdresswidth();
+extern "C" void getidt(PDESCRIPTOR_TABLE_REGISTER IDT);
+extern "C" bool supportsx2apic();
+extern "C" void disable_interrupts();
+extern "C" void enable_interrupts();
 
 constexpr uint64_t GlobalMemoryTablesSize = sizeof(PVOID) * 4096;
 uint64_t GlobalPoolsTableIndex = 0;
@@ -249,5 +264,53 @@ namespace Functions
 		OBJECT_ATTRIBUTES ObjectAttributes;
 		ObjectAttributes.Attributes = OBJ_KERNEL_HANDLE;
 		return PsCreateSystemThread(Thread, DELETE | READ_CONTROL | SYNCHRONIZE | WRITE_DAC | WRITE_OWNER, NULL, NULL, NULL, EntryPoint, Arguments);
+	}
+
+	PVOID ToCanocialVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize)
+	{
+		if (((uint64_t)VirtualAddress & ((uint64_t)1 << (AddressBitSize - 1)))) return (PVOID)((uint64_t)VirtualAddress | 0xFFFF000000000000); // 1
+		return (PVOID)((uint64_t)VirtualAddress & (ULLONG_MAX >> ((sizeof(VirtualAddress) * 8) - AddressBitSize))); // 0
+	}
+
+	PVOID ToNonCanonicalVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize)
+	{
+		return (PVOID)((uint64_t)VirtualAddress & (ULLONG_MAX >> ((sizeof(VirtualAddress) * 8) - AddressBitSize)));
+	}
+
+	void GetIdt(PDESCRIPTOR_TABLE_REGISTER IDT)
+	{
+		if (!IDT)
+		{
+			IDT = (PDESCRIPTOR_TABLE_REGISTER)AllocateMemory(NonPagedPool, sizeof(DESCRIPTOR_TABLE_REGISTER));
+			if (!IDT)
+			{
+				DbgPrintEx(0, 0, "Failed to get IDT [1]\n");
+				return;
+			}
+			getidt(IDT);
+			DbgPrintEx(0, 0, "IDT Info: {\n     BaseAddress: %p\n     Limit: %ul\n}\n", (PVOID)IDT->BaseAddress, (uint32_t)IDT->Limit);
+		}
+
+		getidt(IDT);
+	}
+
+	void AeGetIdt(PDESCRIPTOR_TABLE_REGISTER IDT)
+	{
+		if (!IDT)
+		{
+			IDT = (PDESCRIPTOR_TABLE_REGISTER)AllocateMemory(NonPagedPool, sizeof(DESCRIPTOR_TABLE_REGISTER));
+			if (!IDT)
+			{
+				DbgPrintEx(0, 0, "Failed to get IDT [1]\n");
+				return;
+			}
+			getidt(IDT);
+			DbgPrintEx(0, 0, "IDT Info: {\n     BaseAddress: %p\n     Limit: %ul\n}\n", (PVOID)IDT->BaseAddress, (uint32_t)IDT->Limit);
+			ExitThread(0);
+			return;
+		}
+
+		getidt(IDT);
+		ExitThread(0);
 	}
 }

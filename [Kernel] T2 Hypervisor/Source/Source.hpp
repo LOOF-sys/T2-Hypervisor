@@ -5,10 +5,7 @@
 #include <wdm.h>
 #include <intrin.h>
 
-// launch modes (neither for test mode)
-#define LM_HYPERVISOR 0
-#define LM_VIRTUAL_MACHINE 0
-
+#define TEST_LM 1
 #define TEST_MODE 1
 #define ArraySize(array) (sizeof(array) / sizeof(array[0]))
 #define PAGE_SIZE 0x1000
@@ -114,6 +111,66 @@ private:
 	uint64_t Value;
 };
 #define BitSpecificInt32 BitSpecificInt64
+
+namespace std
+{
+	class nl_specifier
+	{
+	public:
+		nl_specifier() {};
+	};
+
+	class ostream
+	{
+	public:
+		ostream() {};
+		ostream operator<<(LPCSTR String)
+		{
+			DbgPrintEx(0, 0, String);
+			return *this;
+		}
+		ostream operator<<(uint64_t Number)
+		{
+			DbgPrintEx(0, 0, "%llu", Number);
+			return *this;
+		}
+		ostream operator<<(uint32_t Number)
+		{
+			DbgPrintEx(0, 0, "%lu", Number);
+			return *this;
+		}
+		ostream operator<<(int Number)
+		{
+			DbgPrintEx(0, 0, "%i", Number);
+			return *this;
+		}
+		ostream operator<<(bool Value)
+		{
+			DbgPrintEx(0, 0, (Value ? "true" : "false"));
+			return *this;
+		}
+		ostream operator<<(double Number)
+		{
+			DbgPrintEx(0, 0, "%.6f", Number);
+			return *this;
+		}
+		ostream operator<<(char Char)
+		{
+			DbgPrintEx(0, 0, "%c", Char);
+			return *this;
+		}
+		ostream operator<<(PVOID Pointer)
+		{
+			DbgPrintEx(0, 0, "%p", Pointer);
+			return *this;
+		}
+		ostream operator<<(nl_specifier)
+		{
+			DbgPrintEx(0, 0, "\n");
+			return *this;
+		}
+	};
+}
 
 typedef enum _SYSTEM_INFORMATION_CLASS
 {
@@ -657,6 +714,7 @@ typedef struct INITALIZE_WITH_REFERENCE
 	uint64_t Alignment;
 } *PINITALIZE_WITH_REFERENCE;
 
+#pragma pack(push, 1)
 typedef struct INTERRUPTIBILITY_STATE
 {
 	uint32_t BlockingBySti : 1;
@@ -1008,87 +1066,91 @@ typedef struct INSTRUCTION_EXCEPTION_VM_EXITS
 	uint32_t VmExitInstructionInformation;
 };
 
+typedef struct GUEST_STATE_AREA
+{
+	uint64_t CR0;
+	uint64_t CR3;
+	uint64_t CR4;
+	uint64_t DR7;
+	uint64_t RSP;
+	uint64_t RIP;
+	uint64_t RFLAGS;
+	GDT_SEGMENT_REGISTER CS;
+	GDT_SEGMENT_REGISTER SS;
+	GDT_SEGMENT_REGISTER DS;
+	GDT_SEGMENT_REGISTER ES;
+	GDT_SEGMENT_REGISTER FS;
+	GDT_SEGMENT_REGISTER GS;
+	GDT_SEGMENT_REGISTER LDTR;
+	GDT_SEGMENT_REGISTER TR;
+	GLOBAL_DESCRIPTOR_TABLE_REGISTER GDTR;
+	INTERRUPT_DESCRIPTOR_TABLE_REGISTER IDTR;
+	uint64_t IA32_DEBUGCTL;
+	uint32_t IA32_SYSENTER_CS;
+	uint64_t IA32_SYSENTER_ESP;
+	uint64_t IA32_SYSENTER_EIP;
+	uint64_t IA32_PERF_GLOBAL_CTRL;
+	uint64_t IA32_PAT;
+	uint64_t IA32_EFER;
+	uint64_t IA32_BNDCFGS;
+	uint64_t IA32_RTIT_CTL;
+	uint64_t IA32_LBR_CTL;
+	uint64_t IA32_S_CET;
+	uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
+	uint64_t IA32_PKRS;
+	uint64_t SSP; // shadow stack pointer (1 setting of PKRS)
+	uint32_t SMBASE; // base of SMRAM image
+	uint32_t ActivityState;
+	INTERRUPTIBILITY_STATE InterruptibilityState;
+	PENDING_DEBUG_EXCEPTIONS PendingDebugExceptions;
+	uint64_t VMCSLinkPointer;
+	uint32_t VMXPreEmptionTimer;
+	uint64_t PDPTE0;
+	uint64_t PDPTE1;
+	uint64_t PDPTE2;
+	uint64_t PDPTE3;
+	GUEST_INTERRUPT_STATUS GuestInterruptStatus;
+	uint16_t PMLIndex;
+}* PGUEST_STATE_AREA;
+
+typedef struct HOST_STATE_AREA
+{
+	uint64_t CR0;
+	uint64_t CR3;
+	uint64_t CR4;
+	uint64_t RSP;
+	uint64_t RIP;
+	uint16_t CS;
+	uint16_t SS;
+	uint16_t DS;
+	uint16_t ES;
+	uint16_t FS;
+	uint16_t GS;
+	uint16_t TR;
+	uint64_t FSBaseAddress;
+	uint64_t GSBaseAddress;
+	uint64_t TRBaseAddress;
+	uint64_t GDTRBaseAddress;
+	uint64_t IDTRBaseAddress;
+	uint32_t IA32_SYSENTER_CS;
+	uint64_t IA32_SYSENTER_ESP;
+	uint64_t IA32_SYSENTER_EIP;
+	uint64_t IA32_PERF_GLOBAL_CTRL;
+	uint64_t IA32_PAT;
+	uint64_t IA32_EFER;
+	uint64_t IA32_S_CET;
+	uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
+	uint64_t IA32_PKRS;
+	uint64_t SSP; // shadow stack pointer
+}* PHOST_STATE_AREA;
+
 typedef struct VM_CONTROL_STRUCTURE
 {
 	uint32_t RevisionId : 31;
 	uint32_t Reserved : 1;
 	uint32_t VmcsAbortIndicator;
-	struct
-	{
-		uint64_t CR0;
-		uint64_t CR3;
-		uint64_t CR4;
-		uint64_t DR7;
-		uint64_t RSP;
-		uint64_t RIP;
-		uint64_t RFLAGS;
-		GDT_SEGMENT_REGISTER CS;
-		GDT_SEGMENT_REGISTER SS;
-		GDT_SEGMENT_REGISTER DS;
-		GDT_SEGMENT_REGISTER ES;
-		GDT_SEGMENT_REGISTER FS;
-		GDT_SEGMENT_REGISTER GS;
-		GDT_SEGMENT_REGISTER LDTR;
-		GDT_SEGMENT_REGISTER TR;
-		GLOBAL_DESCRIPTOR_TABLE_REGISTER GDTR;
-		INTERRUPT_DESCRIPTOR_TABLE_REGISTER IDTR;
-		uint64_t IA32_DEBUGCTL;
-		uint32_t IA32_SYSENTER_CS;
-		uint64_t IA32_SYSENTER_ESP;
-		uint64_t IA32_SYSENTER_EIP;
-		uint64_t IA32_PERF_GLOBAL_CTRL;
-		uint64_t IA32_PAT;
-		uint64_t IA32_EFER;
-		uint64_t IA32_BNDCFGS;
-		uint64_t IA32_RTIT_CTL;
-		uint64_t IA32_LBR_CTL;
-		uint64_t IA32_S_CET;
-		uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
-		uint64_t IA32_PKRS;
-		uint64_t SSP; // shadow stack pointer (1 setting of PKRS)
-		uint32_t SMBASE; // base of SMRAM image
-		uint32_t ActivityState;
-		INTERRUPTIBILITY_STATE InterruptibilityState;
-		PENDING_DEBUG_EXCEPTIONS PendingDebugExceptions;
-		uint64_t VMCSLinkPointer;
-		uint32_t VMXPreEmptionTimer;
-		uint64_t PDPTE0;
-		uint64_t PDPTE1;
-		uint64_t PDPTE2;
-		uint64_t PDPTE3;
-		GUEST_INTERRUPT_STATUS GuestInterruptStatus;
-		uint16_t PMLIndex;
-	} GuestStateArea;
-	struct
-	{
-		uint64_t CR0;
-		uint64_t CR3;
-		uint64_t CR4;
-		uint64_t RSP;
-		uint64_t RIP;
-		uint16_t CS;
-		uint16_t SS;
-		uint16_t DS;
-		uint16_t ES;
-		uint16_t FS;
-		uint16_t GS;
-		uint16_t TR;
-		uint64_t FSBaseAddress;
-		uint64_t GSBaseAddress;
-		uint64_t TRBaseAddress;
-		uint64_t GDTRBaseAddress;
-		uint64_t IDTRBaseAddress;
-		uint32_t IA32_SYSENTER_CS;
-		uint64_t IA32_SYSENTER_ESP;
-		uint64_t IA32_SYSENTER_EIP;
-		uint64_t IA32_PERF_GLOBAL_CTRL;
-		uint64_t IA32_PAT;
-		uint64_t IA32_EFER;
-		uint64_t IA32_S_CET;
-		uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
-		uint64_t IA32_PKRS;
-		uint64_t SSP; // shadow stack pointer
-	} HostStateArea;
+	GUEST_STATE_AREA GuestStateArea;
+	HOST_STATE_AREA HostStateArea;
 	struct
 	{
 		PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls;
@@ -1218,18 +1280,20 @@ typedef struct VMX_OPERATION
 	bool VmLaunchError;
 };
 
-typedef struct DESCRIPTOR_TABLE_REGISTER
+typedef struct
 {
 	uint16_t Limit;
 	uint64_t BaseAddress;
-}* PDESCRIPTOR_TABLE_REGISTER;
+} DESCRIPTOR_TABLE_REGISTER, *PDESCRIPTOR_TABLE_REGISTER;
 
 typedef enum HYPERVISOR_ERROR_CODES
 {
 	HV_OUT_OF_MEMORY,
+	HV_INIT_FAILED,
+	HV_VMX_ENTRY_FAILED
 };
 
-typedef struct IDT_INTERRUPT_ENTRY64
+typedef struct IDT_INTERRUPT_ENTRY64 // all in physical memory
 {
 	uint16_t Offset1;
 	uint16_t SegementSelector; // selector that points to the Code Segment Descriptor
@@ -1242,7 +1306,7 @@ typedef struct IDT_INTERRUPT_ENTRY64
 	uint16_t Offset2;
 }*PIDT_INTERRUPT_ENTRY64;
 
-typedef struct IDT_INTERRUPT_ENTRY128
+typedef struct IDT_INTERRUPT_ENTRY128 // all in physical memory
 {
 	uint16_t Offset1;
 	uint16_t SegmentSelector;
@@ -1256,63 +1320,4 @@ typedef struct IDT_INTERRUPT_ENTRY128
 	uint32_t Offset3;
 	uint32_t Reserved;
 }* PIDT_INTERRUPT_ENTRY128;
-
-namespace std
-{
-	class nl_specifier
-	{
-	public:
-		nl_specifier() {};
-	};
-
-	class ostream
-	{
-	public:
-		ostream() {};
-		ostream operator<<(LPCSTR String)
-		{
-			DbgPrintEx(0, 0, String);
-			return *this;
-		}
-		ostream operator<<(uint64_t Number)
-		{
-			DbgPrintEx(0, 0, "%llu", Number);
-			return *this;
-		}
-		ostream operator<<(uint32_t Number)
-		{
-			DbgPrintEx(0, 0, "%lu", Number);
-			return *this;
-		}
-		ostream operator<<(int Number)
-		{
-			DbgPrintEx(0, 0, "%i", Number);
-			return *this;
-		}
-		ostream operator<<(bool Value)
-		{
-			DbgPrintEx(0, 0, (Value ? "true" : "false"));
-			return *this;
-		}
-		ostream operator<<(double Number)
-		{
-			DbgPrintEx(0, 0, "%.6f", Number);
-			return *this;
-		}
-		ostream operator<<(char Char)
-		{
-			DbgPrintEx(0, 0, "%c", Char);
-			return *this;
-		}
-		ostream operator<<(PVOID Pointer)
-		{
-			DbgPrintEx(0, 0, "%p", Pointer);
-			return *this;
-		}
-		ostream operator<<(nl_specifier)
-		{
-			DbgPrintEx(0, 0, "\n");
-			return *this;
-		}
-	};
-}
+#pragma pack(pop)

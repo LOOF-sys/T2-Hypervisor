@@ -1,57 +1,77 @@
 #include "Source.hpp"
 #include "Functions/Functions.hpp"
 #include "vmx/vmx.hpp"
-#include "Hypervisor/Hypervisor.hpp"
-#include "Functions/Debug.hpp"
 using namespace Functions;
 
 HANDLE Thread = {};
 uint64_t ActiveProcessors = 0;
-extern "C" __forceinline void DecrementActiveProcessors() {--ActiveProcessors;}
-extern "C" __forceinline void IncrementActiveProcessors() { ++ActiveProcessors; }
+extern "C" uint64_t ipi_return();
 
-void DriverUnload(PDRIVER_OBJECT DriverObject)
+uint64_t IpiHandler()
 {
-	DbgPrintEx(0, 0, "Driver unloaded\n");
+	VMX_OPERATION VmxInfo = vmx::PrepareForVmxOperation();
+	if (!VmxInfo.Aligned4KBVirtualReferenceToVMCS || !VmxInfo.VmControlStructure)
+	{
+		return HV_INIT_FAILED;
+	}
+
+	auto IDTR = (PDESCRIPTOR_TABLE_REGISTER)AllocateMemory(NonPagedPool, sizeof(DESCRIPTOR_TABLE_REGISTER));
+	if (!IDTR)
+	{
+		return HV_OUT_OF_MEMORY;
+	}
+	getidt(IDTR);
+
+	INTERRUPT_DESCRIPTOR_TABLE_REGISTER Idtr = {};
+	Idtr.BaseAddress = IDTR->BaseAddress;
+	Idtr.Limit = IDTR->Limit;
+
+	PGUEST_STATE_AREA GuestState = &VmxInfo.VmControlStructure->GuestStateArea;
+	GuestState->CR0 = __readcr0();
+	GuestState->CR3 = __readcr3();
+	GuestState->CR4 = __readcr4();
+	GuestState->DR7 = __readdr(7);
+	GuestState->RIP = (uint64_t)ipi_return;
+	GuestState->RSP = __readrsp();
+	GuestState->IDTR = Idtr;
+
+	int AsmErrorCode = 0;
+	if (!ASM_SUCCESS(AsmErrorCode = set_vmcs(VmxInfo.Aligned4KBVirtualReferenceToVMCS)))
+	{
+		return 0xFF + AsmErrorCode;
+	}
+
+	if (!vmx::EnterVmxOperation(VmxInfo))
+	{
+		return HV_VMX_ENTRY_FAILED;
+	}
 }
 
 void MainFunction(PVOID Args)
 {
-	USING_STDCOUT;
+	disable_interrupts();
 	if (!InitalizeGlobalMemoryTables())
 	{
-		std_cout << "Memory Tables could not be created" << std_endl;
+		DbgPrintEx(0, 0, "Memory Tables could not be created\n");
 		return;
 	}
 
-#if (LM_HYPERVISOR)
-	if (!HV::CreateHostHypervisor())
+	uint64_t ErrorCode = 0;
+	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)IpiHandler, NULL) != 0)
 	{
-		std_cout << "Failed to create hypervisor" << std_endl;
+		DbgPrintEx(0, 0, "Host Processor failed to enter VMX operation with code %llu\n", ErrorCode);
+		DeallocateAllDriverMemory();
+		enable_interrupts();
+		ExitThread(0);
 		return;
 	}
-#elif (LM_VIRTUAL_MACHINE)
-	DbgPrintEx(0, 0, "Virtual Machine creation isnt supported yet\n");
-#else
-	if (!HV::CreateHostHypervisor())
-	{
-		std_cout << "Failed to create hypervisor" << std_endl;
-		return;
-	}
-	std_cout << "x2 APIC Mode: " << supportsx2apic() << std_endl;
-	DeallocateAllDriverMemory();
-	ExitThread(0);
-	return;
-#endif
-
-	while (ActiveProcessors > 0) continue;
-	std_cout << "VMM Processor shutdown" << std_endl;
-	__vmx_off();
-	DeallocateAllDriverMemory();
+	DbgPrintEx(0, 0, "Successfully virtualized");
+	enable_interrupts();
 	ExitThread(0);
 	return;
 }
 
+void DriverUnload(PDRIVER_OBJECT DriverObject) {DbgPrintEx(0, 0, "Driver unloaded\n");}
 // first 2 parameters will be ignored as this driver is going to be manual mapped
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
