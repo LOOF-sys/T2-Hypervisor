@@ -27,6 +27,7 @@
 #define NULLSPACE
 #define NPTR nullptr
 #define ASM_SUCCESS(value) (!(value))
+#define FUNCTIONS_SUCCESS(value) (!(value))
 #define SERVICE_NAME "Hypervisor"
 #define SERVICE_NAMEA "Hypervisor"
 #define SERVICE_NAMEW L"Hypervisor"
@@ -36,6 +37,7 @@
 #define UPPER_DWORD(value) (value >> 16)
 #define InitalizeVmOperandEncodingField(Field, accessType, index, fieldType, fieldWidth) Field.AccessType = accessType; Field.Index = index; Field.FieldType = fieldType; Field.FieldWidth = fieldWidth
 #define USING_STDCOUT std::ostream std_cout; std::nl_specifier std_endl
+#define APIC_ID_TABLE_SIZE 0xff
 
 #if (TEST_MODE)
 #define DbgPrintEx DbgPrintEx
@@ -1320,4 +1322,100 @@ typedef struct IDT_INTERRUPT_ENTRY128 // all in physical memory
 	uint32_t Offset3;
 	uint32_t Reserved;
 }* PIDT_INTERRUPT_ENTRY128;
+
+typedef struct SEGEMENT_SELECTOR
+{
+	uint16_t CPL : 2;
+	uint16_t TableIndicator : 1; // 0 = GDT | 1 = LDT
+	uint16_t Selector : 13;
+};
+
+typedef struct VMX_POINTER_TABLE_ENTRY
+{
+	PVOID VMCS; // Virtual Machine Control Structure virtual address that points to the physical address that holds the vmcs
+	PVOID VMXON; // vmxon region virtual address that points to the physical address that holds the vmxon region
+}* PVMX_POINTER_TABLE_ENTRY;
+
+typedef struct CODE_SEGEMENT_DESCRIPTOR
+{
+	uint8_t Reserved1 : 40;
+	uint8_t Accessed : 1;
+	uint8_t Readable : 1;
+	uint8_t Conforming : 1;
+	uint8_t Type : 1; // 1 = code | 0 = data
+	uint8_t Unk1 : 1; // set to 1
+	uint8_t DPL : 2;
+	uint8_t Present : 1;
+	uint8_t Reserved2 : 4;
+	uint8_t Available : 1;
+	uint8_t CodeSegementTypeFlag : 1; // (L) 1 = 64 bit instructions | 0 = 32 bit instructions
+	uint8_t OperationSize : 1; // (D) 0 = 16 bit segmement | 1 = 32 bit segment
+	uint8_t Granularity : 1; // defines whether Segmement Limit defines the Amount of Bytes or Amount of Pages
+	uint8_t Reserved3 : 8;
+}* PCODE_SEGEMENT_DESCRIPTOR;
+
+typedef struct CALL_GATE_DESCRIPTOR
+{
+	uint16_t OffsetLower;
+	SEGEMENT_SELECTOR SegmentSelector;
+	uint8_t ParamCount : 5;
+	uint8_t Unk1 : 3; // set to zero
+	uint8_t Type : 4; // 1100
+	uint8_t Unk2 : 1; // set to zero
+	uint8_t DPL : 2;
+	uint8_t Present : 1;
+	uint16_t OffsetUpper;
+}* PCALL_GATE_DESCRIPTOR;
+
+typedef struct LDT_DESCRIPTOR // 16 bytes
+{
+	uint16_t SegmentLimit;
+	uint16_t BaseAddressLower24 : 24;
+	uint16_t Type : 4;
+	uint16_t Unk1 : 1;
+	uint16_t DPL : 2;
+	uint16_t Present : 1;
+	uint16_t SegementLimitUpper4 : 4;
+	uint16_t Available : 1;
+	uint16_t Unk2 : 2;
+	uint16_t Granularity : 1; // defines whether Segmement Limit defines the Amount of Bytes or Amount of Pages
+	uint16_t BaseAddressUpper40 : 40;
+	uint32_t Reserved;
+} PLDR_DESCRIPTOR;
+
+typedef struct SEGEMENT_DESCRIPTOR
+{
+	uint16_t SegementLimit;
+	uint16_t BaseAddressLower24 : 24;
+	uint16_t Type : 4;
+	uint16_t DescriptorType : 1; // 0 = system | 1 = code
+	uint16_t DPL : 2;
+	uint16_t Present : 1;
+	uint16_t SegementLimitUpper4 : 4;
+	uint16_t Available : 1;
+	uint16_t CodeSegementTypeFlag : 1; // (L) 1 = 64 bit instructions | 0 = 32 bit instructions
+	uint16_t OperationSize : 1; // (D) 0 = 16 bit segmement | 1 = 32 bit segment
+	uint16_t Granularity : 1; // defines whether Segmement Limit defines the Amount of Bytes or Amount of Pages
+	uint16_t BaseAddressUpper8 : 8;
+}* PSEGEMENT_DESCRIPTOR;
+
 #pragma pack(pop)
+
+extern "C" void getgdt(PDESCRIPTOR_TABLE_REGISTER GDT);
+extern "C" uint16_t getldtselector();
+
+__forceinline DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector)
+{
+	
+}
+
+__forceinline GDT_SEGMENT_REGISTER GetSegmentRegister(SEGEMENT_SELECTOR Selector)
+{
+	DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};
+	getgdt(&GDT);
+	LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector());
+
+	GDT_SEGMENT_REGISTER SegementRegister = {};
+	SegementRegister.Selector = (Selector.CPL | Selector.Selector);
+	SegementRegister.BaseAddress = (!Selector.Selector ? (uint64_t)&((void**)GDT.BaseAddress)[Selector.Selector] : (uint64_t)&((void**)LDT.BaseAddress)[Selector.Selector]);
+}

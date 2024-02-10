@@ -1,5 +1,3 @@
-extern IpiHandler
-
 .code
 pushaq MACRO
     push rax
@@ -155,6 +153,16 @@ mov rax, 0
 ret
 start_vm endp
 
+getldtselector proc
+sldt rax
+ret
+getldt endp
+
+getgtd proc
+sgdt qword ptr [rcx]
+ret
+getgtd endp
+
 getidt proc
 sidt qword ptr [rcx]
 ret
@@ -165,9 +173,22 @@ int 3
 ret
 DebugBreakpoint endp
 
-ipi_return proc
+get_apic_id proc
+mov rax, 1
+cpuid
+and rbx, 7F800000h ; zero out all bits except for the APIC ID
+mov rax, rbx
+ret
+get_apic_id endp
+
+__readrsp proc
+mov rax, rsp
+ret
+__readrsp endp
+
+return_routine proc
 xor rax, rax
 ret
-ipi_return endp
+return_routine endp
 
 end

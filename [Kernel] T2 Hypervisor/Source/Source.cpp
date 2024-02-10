@@ -2,49 +2,47 @@
 #include "Functions/Functions.hpp"
 #include "vmx/vmx.hpp"
 using namespace Functions;
-
 HANDLE Thread = {};
-uint64_t ActiveProcessors = 0;
-extern "C" uint64_t ipi_return();
 
-uint64_t IpiHandler()
+// gets all apic ids to use for pages since u cant allocate during an IPI
+uint64_t IpiSetupVmx()
 {
-	VMX_OPERATION VmxInfo = vmx::PrepareForVmxOperation();
-	if (!VmxInfo.Aligned4KBVirtualReferenceToVMCS || !VmxInfo.VmControlStructure)
+	bool* ApicIdTable = GetApicIdTable();
+	ApicIdTable[get_apic_id()] = true;
+	return 0;
+}
+
+// use all allocated pages and enter vmx
+uint64_t IpiVirtualize()
+{
+	PVMX_POINTER_TABLE_ENTRY VmxPointerTable = vmx::GetVmxPointerTable();
+	uint8_t ApicId = get_apic_id();
+	int Code = 0;
+	if (!ASM_SUCCESS(Code = enable_vmx(VmxPointerTable[ApicId].VMXON)))
 	{
-		return HV_INIT_FAILED;
+		DbgPrintEx(0, 0, "Vmx could not be enabled with error code: %llu\n", Code);
+		return 1;
 	}
 
-	auto IDTR = (PDESCRIPTOR_TABLE_REGISTER)AllocateMemory(NonPagedPool, sizeof(DESCRIPTOR_TABLE_REGISTER));
-	if (!IDTR)
-	{
-		return HV_OUT_OF_MEMORY;
-	}
-	getidt(IDTR);
+	VM_CONTROL_STRUCTURE Vmcs = {};
+	GUEST_STATE_AREA GuestState = {};
 
-	INTERRUPT_DESCRIPTOR_TABLE_REGISTER Idtr = {};
-	Idtr.BaseAddress = IDTR->BaseAddress;
-	Idtr.Limit = IDTR->Limit;
+	DESCRIPTOR_TABLE_REGISTER IDTR = {};
+	getidt(&IDTR);
 
-	PGUEST_STATE_AREA GuestState = &VmxInfo.VmControlStructure->GuestStateArea;
-	GuestState->CR0 = __readcr0();
-	GuestState->CR3 = __readcr3();
-	GuestState->CR4 = __readcr4();
-	GuestState->DR7 = __readdr(7);
-	GuestState->RIP = (uint64_t)ipi_return;
-	GuestState->RSP = __readrsp();
-	GuestState->IDTR = Idtr;
+	INTERRUPT_DESCRIPTOR_TABLE_REGISTER FormattedIDTR = {};
+	FormattedIDTR.BaseAddress = IDTR.BaseAddress;
+	FormattedIDTR.Limit = IDTR.Limit;
 
-	int AsmErrorCode = 0;
-	if (!ASM_SUCCESS(AsmErrorCode = set_vmcs(VmxInfo.Aligned4KBVirtualReferenceToVMCS)))
-	{
-		return 0xFF + AsmErrorCode;
-	}
-
-	if (!vmx::EnterVmxOperation(VmxInfo))
-	{
-		return HV_VMX_ENTRY_FAILED;
-	}
+	Vmcs.GuestStateArea = GuestState;
+	GuestState.CR0 = __readcr0();
+	GuestState.CR3 = __readcr3();
+	GuestState.CR4 = __readcr4();
+	GuestState.DR7 = __readdr(7);
+	GuestState.RSP = __readrsp();
+	GuestState.RIP = (uint64_t)return_routine;
+	GuestState.IDTR = FormattedIDTR;
+	GuestState.CS = 
 }
 
 void MainFunction(PVOID Args)
@@ -53,18 +51,81 @@ void MainFunction(PVOID Args)
 	if (!InitalizeGlobalMemoryTables())
 	{
 		DbgPrintEx(0, 0, "Memory Tables could not be created\n");
+		enable_interrupts();
+		ExitThread(0);
 		return;
 	}
 
-	uint64_t ErrorCode = 0;
-	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)IpiHandler, NULL) != 0)
+	if (!InitalizeApicIdTable())
 	{
-		DbgPrintEx(0, 0, "Host Processor failed to enter VMX operation with code %llu\n", ErrorCode);
+		DbgPrintEx(0, 0, "APIC Id Table could not be created\n");
 		DeallocateAllDriverMemory();
 		enable_interrupts();
 		ExitThread(0);
 		return;
 	}
+
+	if (!vmx::SetupVmxPointerTable())
+	{
+		DbgPrintEx(0, 0, "Vmx Pointer Table could not be created\n");
+		DeallocateAllDriverMemory();
+		enable_interrupts();
+		ExitThread(0);
+		return;
+	}
+
+	// First IPI to send out is to retrieve all APIC Ids
+	uint64_t ErrorCode = 0;
+	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)IpiSetupVmx, NULL) != 0)
+	{
+		DbgPrintEx(0, 0, "Could not setup APIC linkage %llu\n", ErrorCode);
+		DeallocateAllDriverMemory();
+		enable_interrupts();
+		ExitThread(0);
+		return;
+	}
+
+	bool* ApicIdTable = GetApicIdTable();
+	PVMX_POINTER_TABLE_ENTRY VmxPointerTable = vmx::GetVmxPointerTable();
+	for (uint16_t i = 0; i < APIC_ID_TABLE_SIZE; i++)
+	{
+		if (ApicIdTable[i])
+		{
+			VMX_POINTER_TABLE_ENTRY VmxPointerTableEntry = {};
+			DETAILED_MEMORY VmcsDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL, 0x1000 });
+			if (!VmcsDetailedMemory.PhysicalAddress || !VmcsDetailedMemory.VirtualAddress || !VmcsDetailedMemory.AlignedVirtualAddr)
+			{
+				DbgPrintEx(0, 0, "Failed to create VMX entry [1], aborting process\n");
+				DeallocateAllDriverMemory();
+				enable_interrupts();
+				ExitThread(0);
+				return;
+			}
+			VmxPointerTableEntry.VMCS = VmcsDetailedMemory.AlignedVirtualAddr;
+
+			DETAILED_MEMORY VmxOnDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL, 0x1000 });
+			if (!VmxOnDetailedMemory.PhysicalAddress || !VmxOnDetailedMemory.VirtualAddress || !VmxOnDetailedMemory.AlignedVirtualAddr)
+			{
+				DbgPrintEx(0, 0, "Failed to create VMX entry [2], aborting process\n");
+				DeallocateAllDriverMemory();
+				enable_interrupts();
+				ExitThread(0);
+				return;
+			}
+			VmxPointerTableEntry.VMXON = VmxOnDetailedMemory.AlignedVirtualAddr;
+			VmxPointerTable[i] = VmxPointerTableEntry;
+		}
+	}
+
+	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)IpiVirtualize, NULL) != 0)
+	{
+		DbgPrintEx(0, 0, "Could not virtualize the processor %llu\n", ErrorCode);
+		DeallocateAllDriverMemory();
+		enable_interrupts();
+		ExitThread(0);
+		return;
+	}
+
 	DbgPrintEx(0, 0, "Successfully virtualized");
 	enable_interrupts();
 	ExitThread(0);

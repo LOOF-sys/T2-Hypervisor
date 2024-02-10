@@ -3,51 +3,10 @@
 
 using namespace Functions;
 
+PVMX_POINTER_TABLE_ENTRY VmxPointerTable = {};
+
 namespace vmx
 {
-	// prepare the cpu for virtualization
-	VMX_OPERATION PrepareForVmxOperation()
-	{
-		// create physical address space of vmxon region and retrieve its virtual
-		DETAILED_MEMORY VmxOnRegion = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL });
-		if (!VmxOnRegion.VirtualAddress || !VmxOnRegion.PhysicalAddress || !VmxOnRegion.Reference.VirtualAddress)
-		{
-			DbgPrintEx(0, 0, "VmxOnRegion could not be allocated, results: %p, %p, %p\n", VmxOnRegion.VirtualAddress, VmxOnRegion.PhysicalAddress, VmxOnRegion.Reference.VirtualAddress);
-			return {};
-		}
-
-		// read lower vmx basic msr and set the vmcs id
-		uint64_t VmxBasic = readvmxbasic();
-		VmxBasic = (VmxBasic & 0x7fffffff);
-		memcpy(VmxOnRegion.AlignedVirtualAddr, &VmxBasic, sizeof(uint32_t));
-
-		// pass the 4kb aligned reference to the vmxon instruction
-		int Code = enable_vmx(VmxOnRegion.Reference.AlignedVirtualAddr);
-		if (!ASM_SUCCESS(Code))
-		{
-			DbgPrintEx(0, 0, "VMX cant proceed with code: %i\n", Code);
-			return {};
-		}
-
-		// allocate the vmcs and create a reference page with the allocation for faster reference
-		DETAILED_MEMORY Vmcs = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL });
-		if (!Vmcs.VirtualAddress || !Vmcs.PhysicalAddress || !Vmcs.Reference.VirtualAddress)
-		{
-			DbgPrintEx(0, 0, "Vmcs creation failed");
-			return {};
-		}
-		*(uint64_t*)(Vmcs.AlignedVirtualAddr) = VmxBasic;
-
-		auto VMControlStructure = (PVM_CONTROL_STRUCTURE)Vmcs.AlignedVirtualAddr;
-		InitalizeVmControlStructure(VMControlStructure);
-
-		VMX_OPERATION VmxOperationInfo = {};
-		VmxOperationInfo.Aligned4KBVirtualReferenceToVMCS = Vmcs.Reference.AlignedVirtualAddr;
-		VmxOperationInfo.VmControlStructure = VMControlStructure;
-		VmxOperationInfo.VmLaunchError = false;
-		return VmxOperationInfo;
-	}
-
 	bool SetCurrentVmcs(VMX_OPERATION VmxOperationInfo)
 	{
 		int Code = set_vmcs(VmxOperationInfo.Aligned4KBVirtualReferenceToVMCS);
@@ -82,16 +41,15 @@ namespace vmx
 		return true;
 	}
 
-	bool EnterVmxOperation(VMX_OPERATION VmxOperationInfo)
+	bool SetupVmxPointerTable()
 	{
-		uint64_t Code = 0;
-		if (!ASM_SUCCESS(Code = start_vm()))
-		{
-			VmxOperationInfo.VmLaunchError = true;
-			DbgPrintEx(0, 0, "vmlaunch error has occured, passing control to shutdown handler\n");
-			if (!ExitVmxOperation(VmxOperationInfo)) DbgPrintEx(0, 0, "Somehow failed to remove the vmcs\n");
-			return false;
-		}
+		VmxPointerTable = (PVMX_POINTER_TABLE_ENTRY)AllocateAlignedMemory(NonPagedPool, 0x1000).AlignedVirtualAddr;
+		if (!VmxPointerTable) return false;
 		return true;
+	}
+
+	PVMX_POINTER_TABLE_ENTRY GetVmxPointerTable()
+	{
+		return VmxPointerTable;
 	}
 }

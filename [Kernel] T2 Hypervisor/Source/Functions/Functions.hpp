@@ -35,6 +35,10 @@ namespace Functions
 	extern "C" void disable_interrupts();
 	extern "C" void enable_interrupts();
 	extern "C" uint64_t __readrsp();
+	extern "C" uint8_t get_apic_id();
+	extern "C" void return_routine();
+	extern "C" void getgdt(PDESCRIPTOR_TABLE_REGISTER GDT);
+	extern "C" uint16_t getldtselector();
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);
@@ -50,4 +54,6 @@ namespace Functions
 	NTSTATUS CreateThread(PHANDLE Thread, KSTART_ROUTINE EntryPoint, PVOID Arguments);
 	PVOID ToCanocialVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 	PVOID ToNonCanonicalVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
+	bool InitalizeApicIdTable();
+	bool* GetApicIdTable();
 }

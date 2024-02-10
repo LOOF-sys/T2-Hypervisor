@@ -19,12 +19,17 @@ extern "C" void getidt(PDESCRIPTOR_TABLE_REGISTER IDT);
 extern "C" bool supportsx2apic();
 extern "C" void disable_interrupts();
 extern "C" void enable_interrupts();
+extern "C" uint64_t __readrsp();
+extern "C" uint8_t get_apic_id();
+extern "C" void return_routine();
 
 constexpr uint64_t GlobalMemoryTablesSize = sizeof(PVOID) * 4096;
 uint64_t GlobalPoolsTableIndex = 0;
 uint64_t GlobalContiguousMemoryTableIndex = 0;
 void** GlobalPoolsTable = {};
 void** GlobalContiguousMemoryTable = {};
+bool* ApicIdTable = {};
+bool Allocating = false;
 
 namespace Functions
 {
@@ -53,7 +58,10 @@ namespace Functions
 			DbgPrintEx(0, 0, "[WARNING]: FORGETTING TO INITALIZE THE GLOBAL MEMORY TABLES, NON-RELIABLE AUTO INITALIZATION HAS SAVED YOU FROM BSOD\n");
 			InitalizeGlobalMemoryTables();
 		}
+		while (Allocating) {}
+		Allocating = true;
 		GlobalContiguousMemoryTable[GlobalContiguousMemoryTableIndex++] = VirtualAddress;
+		Allocating = false;
 	}
 
 	void DeallocateAllDriverMemory()
@@ -148,7 +156,6 @@ namespace Functions
 		if (!Size) return {};
 		PHYSICAL_ADDRESS MaxPhysicalAddress = {};
 		MaxPhysicalAddress.QuadPart = MAXULONG64;
-
 		// allocate the physical memory and get its virtual address and add the alignment value to the total allocation size so that we can align it properly, then clear its memory contents and register it with the global memory tables
 		PVOID VirtualAddress = MmAllocateContiguousMemory(Size + AlignTo, MaxPhysicalAddress);
 		if (!VirtualAddress) return {};
@@ -312,5 +319,17 @@ namespace Functions
 
 		getidt(IDT);
 		ExitThread(0);
+	}
+
+	bool InitalizeApicIdTable()
+	{
+		ApicIdTable = (bool*)AllocateAlignedMemory(NonPagedPool, 0x1000, 0x1000, { false, AT_VIRTUAL, 0x1000 }).AlignedVirtualAddr;
+		if (!ApicIdTable) return false;
+		return true;
+	}
+
+	bool* GetApicIdTable()
+	{
+		return ApicIdTable;
 	}
 }
