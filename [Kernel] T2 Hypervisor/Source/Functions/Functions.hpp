@@ -5,17 +5,7 @@
 #include <wdm.h>
 
 #if (!defined CPP_COMPATABILITY)
-typedef unsigned char uint8_t;
-typedef unsigned short uint16_t;
-typedef unsigned long uint32_t;
-typedef unsigned long long uint64_t;
-typedef char int8_t;
-typedef short int16_t;
-typedef long int32_t;
-typedef long long int64_t;
-typedef struct VM_CONTROL_STRUCTURE* PVM_CONTROL_STRUCTURE;
-typedef struct SEGMENT_SELECTOR* PSEGMENT_SELECTOR;
-#define CPP_COMPATABILITY
+#include "..\Source.hpp"
 #endif
 
 #define ExitThread(Code) PsTerminateSystemThread(Code);
@@ -40,6 +30,13 @@ namespace Functions
 	extern "C" void return_routine();
 	extern "C" void getgdt(PDESCRIPTOR_TABLE_REGISTER GDT);
 	extern "C" SEGMENT_SELECTOR getldtselector();
+	extern "C" SEGMENT_SELECTOR __readcs();
+	extern "C" SEGMENT_SELECTOR __readds();
+	extern "C" SEGMENT_SELECTOR __reades();
+	extern "C" SEGMENT_SELECTOR __readfs();
+	extern "C" SEGMENT_SELECTOR __readgs();
+	extern "C" SEGMENT_SELECTOR __readss();
+	extern "C" SEGMENT_SELECTOR __readtr();
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);
@@ -57,4 +54,7 @@ namespace Functions
 	PVOID ToNonCanonicalVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 	bool InitalizeApicIdTable();
 	bool* GetApicIdTable();
+	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector);
+	GDT_SEGMENT_REGISTER GetSegmentRegister(SEGMENT_SELECTOR Selector);
+	PSEGMENT_DESCRIPTOR GetSegmentDescriptor(SEGMENT_SELECTOR Selector);
 }

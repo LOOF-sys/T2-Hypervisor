@@ -156,7 +156,7 @@ start_vm endp
 getldtselector proc
 sldt rax
 ret
-getldt endp
+getldtselector endp
 
 getgtd proc
 sgdt qword ptr [rcx]
@@ -185,6 +185,41 @@ __readrsp proc
 mov rax, rsp
 ret
 __readrsp endp
+
+__readcs proc
+mov eax, cs
+ret
+__readcs endp
+
+__readds proc
+mov eax, ds
+ret
+__readds endp
+
+__reades proc
+mov eax, es
+ret
+__reades endp
+
+__readfs proc
+mov eax, fs
+ret
+__readfs endp
+
+__readgs proc
+mov eax, gs
+ret
+__readgs endp
+
+__readss proc
+mov eax, ss
+ret
+__readss endp
+
+__readtr proc
+str rax
+ret
+__readtr endp
 
 return_routine proc
 xor rax, rax

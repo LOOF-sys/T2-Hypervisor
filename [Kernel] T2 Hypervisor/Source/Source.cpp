@@ -30,6 +30,13 @@ uint64_t IpiVirtualize()
 	DESCRIPTOR_TABLE_REGISTER IDTR = {};
 	getidt(&IDTR);
 
+	DESCRIPTOR_TABLE_REGISTER GDTR = {};
+	getgdt(&GDTR);
+
+	GLOBAL_DESCRIPTOR_TABLE_REGISTER Gdtr = {};
+	Gdtr.BaseAddress = GDTR.BaseAddress;
+	Gdtr.Limit = GDTR.Limit;
+
 	INTERRUPT_DESCRIPTOR_TABLE_REGISTER FormattedIDTR = {};
 	FormattedIDTR.BaseAddress = IDTR.BaseAddress;
 	FormattedIDTR.Limit = IDTR.Limit;
@@ -42,7 +49,16 @@ uint64_t IpiVirtualize()
 	GuestState.RSP = __readrsp();
 	GuestState.RIP = (uint64_t)return_routine;
 	GuestState.IDTR = FormattedIDTR;
-	GuestState.CS = 
+	GuestState.CS = GetSegmentRegister(__readcs());
+	GuestState.DS = GetSegmentRegister(__readds());
+	GuestState.ES = GetSegmentRegister(__reades());
+	GuestState.FS = GetSegmentRegister(__readfs());
+	GuestState.GS = GetSegmentRegister(__readgs());
+	GuestState.SS = GetSegmentRegister(__readss());
+	GuestState.TR = GetSegmentRegister(__readtr());
+	GuestState.LDTR = GetSegmentRegister(getldtselector());
+	GuestState.GDTR = Gdtr;
+	GuestState.RFLAGS = __readeflags();
 }
 
 void MainFunction(PVOID Args)

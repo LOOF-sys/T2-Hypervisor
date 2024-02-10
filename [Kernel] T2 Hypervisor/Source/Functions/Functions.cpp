@@ -22,6 +22,15 @@ extern "C" void enable_interrupts();
 extern "C" uint64_t __readrsp();
 extern "C" uint8_t get_apic_id();
 extern "C" void return_routine();
+extern "C" void getgdt(PDESCRIPTOR_TABLE_REGISTER GDT);
+extern "C" SEGMENT_SELECTOR getldtselector();
+extern "C" SEGMENT_SELECTOR __readcs();
+extern "C" SEGMENT_SELECTOR __readds();
+extern "C" SEGMENT_SELECTOR __reades();
+extern "C" SEGMENT_SELECTOR __readfs();
+extern "C" SEGMENT_SELECTOR __readgs();
+extern "C" SEGMENT_SELECTOR __readss();
+extern "C" SEGMENT_SELECTOR __readtr();
 
 constexpr uint64_t GlobalMemoryTablesSize = sizeof(PVOID) * 4096;
 uint64_t GlobalPoolsTableIndex = 0;
@@ -331,5 +340,54 @@ namespace Functions
 	bool* GetApicIdTable()
 	{
 		return ApicIdTable;
+	}
+
+	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector)
+	{
+		DESCRIPTOR_TABLE_REGISTER LDT = {};
+		auto LDTDescriptor = (PLDT_DESCRIPTOR)GDT[Selector];
+
+		uint64_t BaseAddress = (LDTDescriptor->BaseAddressLower24 | LDTDescriptor->BaseAddressUpper40);
+		uint64_t Limit = (LDTDescriptor->SegmentLimit | LDTDescriptor->SegementLimitUpper4);
+
+		LDT.BaseAddress = BaseAddress;
+		LDT.Limit = Limit;
+		return LDT;
+	}
+
+	GDT_SEGMENT_REGISTER GetSegmentRegister(SEGMENT_SELECTOR Selector)
+	{
+		DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};
+		getgdt(&GDT);
+		LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector().Selector);
+
+		auto Descriptor = (!Selector.Selector ? (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR)&((void**)LDT.BaseAddress)[Selector.Selector]);
+		GDT_SEGMENT_REGISTER SegmentRegister = {};
+		SegmentRegister.Selector = Selector;
+		SegmentRegister.BaseAddress = (uint64_t)Descriptor;
+		SegmentRegister.SegmentLimit = (Descriptor->SegementLimit | Descriptor->SegementLimitUpper4);
+
+		ACCESS_RIGHTS AccessRights = {};
+		AccessRights.Available = Descriptor->Available;
+		AccessRights.Present = Descriptor->Present;
+		AccessRights.DPL = Descriptor->DPL;
+		AccessRights.CodeSegmentTypeFlag = Descriptor->CodeSegementTypeFlag;
+		AccessRights.Big = Descriptor->OperationSize;
+		AccessRights.Granularity = Descriptor->Granularity;
+		AccessRights.DescriptorType = Descriptor->DescriptorType;
+		AccessRights.SegmentType = (Descriptor->Type | Descriptor->Accessed | Descriptor->SegmentType);
+		//AccessRights.Usable = 0; wtf is this flag?
+		SegmentRegister.AccessRights = AccessRights;
+		return SegmentRegister;
+	}
+
+	PSEGMENT_DESCRIPTOR GetSegmentDescriptor(SEGMENT_SELECTOR Selector)
+	{
+		DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};
+		getgdt(&GDT);
+		LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector().Selector);
+
+		auto Descriptor = (!Selector.Selector ? (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR)&((void**)LDT.BaseAddress)[Selector.Selector]);
+		return Descriptor;
 	}
 }
