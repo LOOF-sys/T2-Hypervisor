@@ -158,15 +158,10 @@ sldt rax
 ret
 getldtselector endp
 
-getgtd proc
+getgt proc
 sgdt qword ptr [rcx]
 ret
-getgtd endp
-
-getgtd proc
-sgdt qword ptr [rcx]
-ret
-getgtd endp
+getgt endp
 
 getidt proc
 sidt qword ptr [rcx]
