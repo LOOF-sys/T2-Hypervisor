@@ -747,6 +747,17 @@ typedef struct GUEST_INTERRUPT_STATUS
 	uint8_t ServiceingVirtualMemory;
 };
 
+typedef struct ACCESS_RIGHTS
+{
+	uint8_t SegementType : 4;
+	uint8_t DescriptorType : 1; // system = 0 | 1 = code or data
+	uint8_t DPL : 2;
+	uint8_t Present : 1;
+	uint8_t Reserved1 : 4;
+	uint8_t Available : 1;
+	uint8_t CodeSegementType : 1; // (reserved unless its a code segment) (L) 1 = 64 bit instructions | 0 = 32 bit instructions
+};
+
 typedef struct GDT_SEGMENT_REGISTER // a segment register thats linked to the GDT (its descriptor is located in GDT so its derived from GDT)
 {
 	uint16_t Selector; // visible part (normal use of the register is interpreted as only this value)
@@ -1323,7 +1334,7 @@ typedef struct IDT_INTERRUPT_ENTRY128 // all in physical memory
 	uint32_t Reserved;
 }* PIDT_INTERRUPT_ENTRY128;
 
-typedef struct SEGEMENT_SELECTOR
+typedef struct SEGMENT_SELECTOR
 {
 	uint16_t CPL : 2;
 	uint16_t TableIndicator : 1; // 0 = GDT | 1 = LDT
@@ -1336,28 +1347,47 @@ typedef struct VMX_POINTER_TABLE_ENTRY
 	PVOID VMXON; // vmxon region virtual address that points to the physical address that holds the vmxon region
 }* PVMX_POINTER_TABLE_ENTRY;
 
-typedef struct CODE_SEGEMENT_DESCRIPTOR
+typedef struct CODE_SEGMENT_DESCRIPTOR
 {
 	uint8_t Reserved1 : 40;
 	uint8_t Accessed : 1;
 	uint8_t Readable : 1;
 	uint8_t Conforming : 1;
 	uint8_t Type : 1; // 1 = code | 0 = data
-	uint8_t Unk1 : 1; // set to 1
+	uint8_t DescriptorType : 1; // 0 = system segment | 1 = code or data
 	uint8_t DPL : 2;
 	uint8_t Present : 1;
 	uint8_t Reserved2 : 4;
 	uint8_t Available : 1;
-	uint8_t CodeSegementTypeFlag : 1; // (L) 1 = 64 bit instructions | 0 = 32 bit instructions
-	uint8_t OperationSize : 1; // (D) 0 = 16 bit segmement | 1 = 32 bit segment
-	uint8_t Granularity : 1; // defines whether Segmement Limit defines the Amount of Bytes or Amount of Pages
+	uint8_t CodeSegmentTypeFlag : 1; // (L) 1 = 64 bit instructions | 0 = 32 bit instructions
+	uint8_t OperationSize : 1; // (D) 0 = 16 bit segment | 1 = 32 bit segment
+	uint8_t Granularity : 1; // defines whether segment Limit defines the Amount of Bytes or Amount of Pages
 	uint8_t Reserved3 : 8;
-}* PCODE_SEGEMENT_DESCRIPTOR;
+}* PCODE_SEGMENT_DESCRIPTOR;
+
+typedef struct DATA_SEGMENT_DESCRIPTOR
+{
+	uint16_t SegmentLimit;
+	uint8_t BaseAddressLower24 : 24;
+	uint8_t Accessed : 1;
+	uint8_t Writable : 1;
+	uint8_t ExpansionDirection : 1; // 0 = up | 1 = down
+	uint8_t Type : 1; // 1 = code | 0 = data
+	uint8_t DescriptorType : 1; // 0 = system segment | 1 = code or data
+	uint8_t DPL : 2;
+	uint8_t Present : 1;
+	uint8_t SegmentLimitUpper4 : 4;
+	uint8_t Available : 1;
+	uint8_t Reserved : 1;
+	uint8_t Big : 1; // (B) this flag when used by the SS register indicates the size of the stack pointer (1 = 32 bit | 0 = 16 bit) and can change what register the SP is in based on the size, when the segment is an expand down segment the B flag indicates the maximum address that can be reached (1 = 2^32 | 0 = 2^16) (both of these different definitions of the B flag can be employed at once)
+	uint8_t Granularity : 1; // defines whether segment Limit defines the Amount of Bytes or Amount of Pages
+	uint8_t BaseAddressUpper8 : 8;
+}* PDATA_SEGMENT_DESCRIPTOR;
 
 typedef struct CALL_GATE_DESCRIPTOR
 {
 	uint16_t OffsetLower;
-	SEGEMENT_SELECTOR SegmentSelector;
+	SEGMENT_SELECTOR SegmentSelector;
 	uint8_t ParamCount : 5;
 	uint8_t Unk1 : 3; // set to zero
 	uint8_t Type : 4; // 1100
@@ -1372,50 +1402,59 @@ typedef struct LDT_DESCRIPTOR // 16 bytes
 	uint16_t SegmentLimit;
 	uint16_t BaseAddressLower24 : 24;
 	uint16_t Type : 4;
-	uint16_t Unk1 : 1;
+	uint16_t DescriptorType : 1; // 0 = system segment | 1 = code or data
 	uint16_t DPL : 2;
 	uint16_t Present : 1;
 	uint16_t SegementLimitUpper4 : 4;
 	uint16_t Available : 1;
 	uint16_t Unk2 : 2;
-	uint16_t Granularity : 1; // defines whether Segmement Limit defines the Amount of Bytes or Amount of Pages
+	uint16_t Granularity : 1; // defines whether segment Limit defines the Amount of Bytes or Amount of Pages
 	uint16_t BaseAddressUpper40 : 40;
 	uint32_t Reserved;
-} PLDR_DESCRIPTOR;
+}* PLDT_DESCRIPTOR;
 
-typedef struct SEGEMENT_DESCRIPTOR
+typedef struct SEGMENT_DESCRIPTOR
 {
 	uint16_t SegementLimit;
 	uint16_t BaseAddressLower24 : 24;
 	uint16_t Type : 4;
-	uint16_t DescriptorType : 1; // 0 = system | 1 = code
+	uint16_t DescriptorType : 1; // 0 = system | 1 = code or data
 	uint16_t DPL : 2;
 	uint16_t Present : 1;
 	uint16_t SegementLimitUpper4 : 4;
 	uint16_t Available : 1;
 	uint16_t CodeSegementTypeFlag : 1; // (L) 1 = 64 bit instructions | 0 = 32 bit instructions
-	uint16_t OperationSize : 1; // (D) 0 = 16 bit segmement | 1 = 32 bit segment
-	uint16_t Granularity : 1; // defines whether Segmement Limit defines the Amount of Bytes or Amount of Pages
+	uint16_t OperationSize : 1; // (D) 0 = 16 bit segment | 1 = 32 bit segment
+	uint16_t Granularity : 1; // defines whether segment Limit defines the Amount of Bytes or Amount of Pages
 	uint16_t BaseAddressUpper8 : 8;
-}* PSEGEMENT_DESCRIPTOR;
+}* PSEGMENT_DESCRIPTOR;
 
 #pragma pack(pop)
 
 extern "C" void getgdt(PDESCRIPTOR_TABLE_REGISTER GDT);
-extern "C" uint16_t getldtselector();
+extern "C" SEGMENT_SELECTOR getldtselector();
 
 __forceinline DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector)
 {
+	DESCRIPTOR_TABLE_REGISTER LDT = {};
+	auto LDTDescriptor = (PLDT_DESCRIPTOR)GDT[Selector];
 	
+	uint64_t BaseAddress = (LDTDescriptor->BaseAddressLower24 | LDTDescriptor->BaseAddressUpper40);
+	uint64_t Limit = (LDTDescriptor->SegmentLimit | LDTDescriptor->SegementLimitUpper4);
+
+	LDT.BaseAddress = BaseAddress;
+	LDT.Limit = Limit;
+	return LDT;
 }
 
-__forceinline GDT_SEGMENT_REGISTER GetSegmentRegister(SEGEMENT_SELECTOR Selector)
+__forceinline GDT_SEGMENT_REGISTER GetSegmentRegister(SEGMENT_SELECTOR Selector)
 {
 	DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};
 	getgdt(&GDT);
-	LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector());
+	LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector().Selector);
 
 	GDT_SEGMENT_REGISTER SegementRegister = {};
-	SegementRegister.Selector = (Selector.CPL | Selector.Selector);
+	SegementRegister.Selector = (Selector.CPL | Selector.Selector | Selector.TableIndicator);
 	SegementRegister.BaseAddress = (!Selector.Selector ? (uint64_t)&((void**)GDT.BaseAddress)[Selector.Selector] : (uint64_t)&((void**)LDT.BaseAddress)[Selector.Selector]);
+	SegementRegister.AccessRights = 0;
 }

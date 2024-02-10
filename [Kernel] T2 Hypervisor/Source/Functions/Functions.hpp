@@ -14,6 +14,7 @@ typedef short int16_t;
 typedef long int32_t;
 typedef long long int64_t;
 typedef struct VM_CONTROL_STRUCTURE* PVM_CONTROL_STRUCTURE;
+typedef struct SEGMENT_SELECTOR* PSEGMENT_SELECTOR;
 #define CPP_COMPATABILITY
 #endif
 
@@ -38,7 +39,7 @@ namespace Functions
 	extern "C" uint8_t get_apic_id();
 	extern "C" void return_routine();
 	extern "C" void getgdt(PDESCRIPTOR_TABLE_REGISTER GDT);
-	extern "C" uint16_t getldtselector();
+	extern "C" SEGMENT_SELECTOR getldtselector();
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);
