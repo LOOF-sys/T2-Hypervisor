@@ -37,6 +37,7 @@ namespace Functions
 	extern "C" SEGMENT_SELECTOR __readgs();
 	extern "C" SEGMENT_SELECTOR __readss();
 	extern "C" SEGMENT_SELECTOR __readtr();
+	extern "C" uint64_t ipi_entry(PVOID);
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);

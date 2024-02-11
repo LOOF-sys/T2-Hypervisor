@@ -221,6 +221,12 @@ str rax
 ret
 __readtr endp
 
+ipi_entry proc
+mov rcx, rsp
+call IpiVirtualize
+ret ; returns only if it failed, return value is the error code the cpu provided for vmlaunch
+ipi_entry endp
+
 return_routine proc
 xor rax, rax
 ret

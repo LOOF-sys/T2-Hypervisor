@@ -1394,7 +1394,7 @@ typedef struct CALL_GATE_DESCRIPTOR
 	SEGMENT_SELECTOR SegmentSelector; // size is 16 bits
 	uint16_t ParamCount : 5;
 	uint16_t Unk1 : 3; // set to zero
-	uint16_t Type : 4; // 1100
+	uint16_t Type : 4; // 1100b
 	uint16_t Unk2 : 1; // set to zero
 	uint16_t DPL : 2;
 	uint16_t Present : 1;

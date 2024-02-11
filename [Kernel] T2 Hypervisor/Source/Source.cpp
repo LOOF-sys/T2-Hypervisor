@@ -13,7 +13,7 @@ uint64_t IpiSetupVmx()
 }
 
 // use all allocated pages and enter vmx
-uint64_t IpiVirtualize()
+uint64_t IpiVirtualize(uint64_t RSP)
 {
 	PVMX_POINTER_TABLE_ENTRY VmxPointerTable = vmx::GetVmxPointerTable();
 	uint8_t ApicId = get_apic_id();
@@ -46,7 +46,7 @@ uint64_t IpiVirtualize()
 	GuestState.CR3 = __readcr3();
 	GuestState.CR4 = __readcr4();
 	GuestState.DR7 = __readdr(7);
-	GuestState.RSP = __readrsp();
+	GuestState.RSP = RSP;
 	GuestState.RIP = (uint64_t)return_routine;
 	GuestState.IDTR = FormattedIDTR;
 	GuestState.CS = GetSegmentRegister(__readcs());
@@ -133,7 +133,7 @@ void MainFunction(PVOID Args)
 		}
 	}
 
-	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)IpiVirtualize, NULL) != 0)
+	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)ipi_entry, NULL) != 0)
 	{
 		DbgPrintEx(0, 0, "Could not virtualize the processor %llu\n", ErrorCode);
 		DeallocateAllDriverMemory();
