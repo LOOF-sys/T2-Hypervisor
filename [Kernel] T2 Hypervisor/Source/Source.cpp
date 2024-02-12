@@ -59,6 +59,21 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	GuestState.LDTR = GetSegmentRegister(getldtselector());
 	GuestState.GDTR = Gdtr;
 	GuestState.RFLAGS = __readeflags();
+	GuestState.IA32_BNDCFGS = __readmsr(0xD90);
+	GuestState.IA32_EFER = __readmsr(0xC0000080);
+	GuestState.IA32_DEBUGCTL = __readmsr(0x1D9);
+	GuestState.IA32_INTERRUPT_SSP_TABLE_ADDR = __readmsr(0x6A8);
+	GuestState.IA32_LBR_CTL = __readmsr(0x14CE);
+	GuestState.IA32_PAT = __readmsr(0x277);
+	GuestState.IA32_PERF_GLOBAL_CTRL = __readmsr(0x38F);
+	GuestState.IA32_PKRS = __readmsr(0x6E1);
+	GuestState.IA32_RTIT_CTL = __readmsr(0x570);
+	GuestState.IA32_SYSENTER_CS = __readmsr(0x174);
+	GuestState.IA32_SYSENTER_EIP = __readmsr(0x176);
+	GuestState.IA32_SYSENTER_ESP = __readmsr(0x175);
+	GuestState.IA32_S_CET = __readmsr(0x6A2);
+	GuestState.VMCSLinkPointer = (uint64_t)(-1);
+	GuestState.VMXPreEmptionTimer = 0;
 }
 
 void MainFunction(PVOID Args)
