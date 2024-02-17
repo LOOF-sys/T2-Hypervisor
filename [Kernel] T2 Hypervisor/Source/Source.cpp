@@ -7,25 +7,27 @@ HANDLE Thread = {};
 // gets all apic ids to use for pages since u cant allocate during an IPI
 uint64_t IpiSetupVmx()
 {
-	bool* ApicIdTable = GetApicIdTable();
-	ApicIdTable[get_apic_id()] = true;
+	AddToApicIdTable(get_xapic_id(), true);
 	return 0;
 }
 
 // use all allocated pages and enter vmx
 uint64_t IpiVirtualize(uint64_t RSP)
 {
-	PVMX_POINTER_TABLE_ENTRY VmxPointerTable = vmx::GetVmxPointerTable();
-	uint8_t ApicId = get_apic_id();
-	int Code = 0;
-	if (!ASM_SUCCESS(Code = enable_vmx(VmxPointerTable[ApicId].VMXON)))
+	VMX_POINTER_TABLE_ENTRY VmxPointerTableEntry = vmx::GetVmxPointerTableEntry(get_xapic_id());
+	int Code = enable_vmx(VmxPointerTableEntry.VMXONReference);
+	if (!ASM_SUCCESS(Code))
 	{
 		DbgPrintEx(0, 0, "Vmx could not be enabled with error code: %llu\n", Code);
-		return 1;
+		return HV_VMX_COULDNT_BE_ENABLED;
 	}
 
 	VM_CONTROL_STRUCTURE Vmcs = {};
+	InitalizeVmControlStructure(&Vmcs);
+
 	GUEST_STATE_AREA GuestState = {};
+	PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExectionControls = {};
+	PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExectionControls = {};
 
 	DESCRIPTOR_TABLE_REGISTER IDTR = {};
 	getidt(&IDTR);
@@ -41,7 +43,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	FormattedIDTR.BaseAddress = IDTR.BaseAddress;
 	FormattedIDTR.Limit = IDTR.Limit;
 
-	Vmcs.GuestStateArea = GuestState;
 	GuestState.CR0 = __readcr0();
 	GuestState.CR3 = __readcr3();
 	GuestState.CR4 = __readcr4();
@@ -72,8 +73,44 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	GuestState.IA32_SYSENTER_EIP = __readmsr(0x176);
 	GuestState.IA32_SYSENTER_ESP = __readmsr(0x175);
 	GuestState.IA32_S_CET = __readmsr(0x6A2);
-	GuestState.VMCSLinkPointer = (uint64_t)(-1);
+	//GuestState.VMCSLinkPointer = (uint64_t)(-1);
 	GuestState.VMXPreEmptionTimer = 0;
+	GuestState.PDPTE0 = 0;
+	GuestState.PDPTE1 = 0;
+	GuestState.PDPTE2 = 0;
+	GuestState.PDPTE3 = 0;
+	GuestState.SMBASE = 0;
+	GuestState.SSP = 0;
+	GuestState.PMLIndex = 0;
+	Vmcs.GuestStateArea = GuestState;
+
+	PinBasedVmExectionControls.ActivateVMXPreEmptionTimer = false;
+	PinBasedVmExectionControls.ProcessPostedInterrupts = false;
+	PinBasedVmExectionControls.NMIExiting = false;
+	PinBasedVmExectionControls.ExternalInterruptHandling = false;
+	PinBasedVmExectionControls.VirtualNMIs = false;
+
+	PrimaryProcessorBasedVmExectionControls.ActivateSecondaryControls = false;
+	PrimaryProcessorBasedVmExectionControls.ActivateTeritaryControls = false;
+
+	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(Vmcs));
+	uint64_t VmcsCode = 0;
+	if (!ASM_SUCCESS(VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference)))
+	{
+		DbgPrintEx(0, 0, "Failed to set the VMCS with code %i\n", VmcsCode);
+		return HV_FAILED_TO_SET_VMCS;
+	}
+
+	bool ErrorCode = start_vm();
+	if (!ErrorCode)
+	{
+		DbgPrintEx(0, 0, "Failure occured with error code (post-launch checks)\n");
+	}
+	else
+	{
+		DbgPrintEx(0, 0, "Failure occured with no error code (pre-launch checks\n");
+	}
+	return HV_VMX_ENTRY_FAILED;
 }
 
 void MainFunction(PVOID Args)
@@ -105,22 +142,22 @@ void MainFunction(PVOID Args)
 		return;
 	}
 
+	/* Processor supports x2Apic mode and is an xApic processor (32 bit apic id) */
 	// First IPI to send out is to retrieve all APIC Ids
+	enable_interrupts();
 	uint64_t ErrorCode = 0;
 	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)IpiSetupVmx, NULL) != 0)
 	{
 		DbgPrintEx(0, 0, "Could not setup APIC linkage %llu\n", ErrorCode);
 		DeallocateAllDriverMemory();
-		enable_interrupts();
 		ExitThread(0);
 		return;
 	}
+	disable_interrupts();
 
-	bool* ApicIdTable = GetApicIdTable();
-	PVMX_POINTER_TABLE_ENTRY VmxPointerTable = vmx::GetVmxPointerTable();
-	for (uint16_t i = 0; i < APIC_ID_TABLE_SIZE; i++)
+	for (uint16_t i = 0; i < GetApicIdTableSize(); i++)
 	{
-		if (ApicIdTable[i])
+		if (GetValueFromApicIdTable(i))
 		{
 			VMX_POINTER_TABLE_ENTRY VmxPointerTableEntry = {};
 			DETAILED_MEMORY VmcsDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL, 0x1000 });
@@ -133,6 +170,7 @@ void MainFunction(PVOID Args)
 				return;
 			}
 			VmxPointerTableEntry.VMCS = VmcsDetailedMemory.AlignedVirtualAddr;
+			VmxPointerTableEntry.VMCSReference = VmcsDetailedMemory.Reference.AlignedVirtualAddr;
 
 			DETAILED_MEMORY VmxOnDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL, 0x1000 });
 			if (!VmxOnDetailedMemory.PhysicalAddress || !VmxOnDetailedMemory.VirtualAddress || !VmxOnDetailedMemory.AlignedVirtualAddr)
@@ -143,11 +181,17 @@ void MainFunction(PVOID Args)
 				ExitThread(0);
 				return;
 			}
+			uint32_t RevisionId = (readvmxbasic() & 0x7FFFFFFF);
+			memcpy(VmxOnDetailedMemory.AlignedVirtualAddr, &RevisionId, sizeof(RevisionId));
 			VmxPointerTableEntry.VMXON = VmxOnDetailedMemory.AlignedVirtualAddr;
-			VmxPointerTable[i] = VmxPointerTableEntry;
+			VmxPointerTableEntry.VMXONReference = VmxOnDetailedMemory.Reference.AlignedVirtualAddr;
+			VmxPointerTableEntry.ApicId = get_xapic_id();
+			vmx::AddToVmxPointerTable(VmxPointerTableEntry);
 		}
 	}
 
+	setvirtipi(IpiVirtualize);
+	enable_interrupts();
 	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)ipi_entry, NULL) != 0)
 	{
 		DbgPrintEx(0, 0, "Could not virtualize the processor %llu\n", ErrorCode);
@@ -157,8 +201,7 @@ void MainFunction(PVOID Args)
 		return;
 	}
 
-	DbgPrintEx(0, 0, "Successfully virtualized");
-	enable_interrupts();
+	DbgPrintEx(0, 0, "Successfully virtualized\n");
 	ExitThread(0);
 	return;
 }

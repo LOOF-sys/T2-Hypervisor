@@ -10,5 +10,6 @@ namespace vmx
 	bool SetCurrentVmcs(VMX_OPERATION VmxOperationInfo);
 	bool ExitVmxOperation(VMX_OPERATION VmxOperationInfo);
 	bool SetupVmxPointerTable();
-	PVMX_POINTER_TABLE_ENTRY GetVmxPointerTable();
+	void AddToVmxPointerTable(VMX_POINTER_TABLE_ENTRY Entry);
+	VMX_POINTER_TABLE_ENTRY GetVmxPointerTableEntry(uint32_t ApicId);
 }

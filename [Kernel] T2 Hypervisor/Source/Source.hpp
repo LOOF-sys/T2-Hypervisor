@@ -1292,11 +1292,6 @@ typedef struct VM_OPERAND_ENCODING_FIELD
 	uint32_t Reserved2 : 17; // must be zero
 }* PVM_OPERAND_ENCODING_FIELD;
 
-constexpr VM_OPERAND_ENCODING_FIELD CreateVmOperandEncodingFieldFromVMCSOffset(uint16_t Offset)
-{
-	return {};
-}
-
 typedef struct VMX_OPERATION
 {
 	PVOID Aligned4KBVirtualReferenceToVMCS;
@@ -1314,30 +1309,45 @@ typedef enum HYPERVISOR_ERROR_CODES
 {
 	HV_OUT_OF_MEMORY,
 	HV_INIT_FAILED,
-	HV_VMX_ENTRY_FAILED
+	HV_VMX_ENTRY_FAILED,
+	HV_FAILED_TO_SET_VMCS,
+	HV_VMX_COULDNT_BE_ENABLED,
+	HV_VMX_STARTUP_FAILED,
 };
 
-typedef struct IDT_INTERRUPT_ENTRY64 // all in physical memory
+typedef struct APIC_ID
+{
+	uint32_t ApicId;
+	bool Value;
+}* PAPIC_ID;
+
+typedef struct IDT_INTERRUPT_ENTRY64
 {
 	uint16_t Offset1;
-	uint16_t SegementSelector; // selector that points to the Code Segment Descriptor
-	uint16_t Reserved1 : 5;
-	uint16_t Unk1 : 3; // set to 
-	uint16_t Unk2 : 3; // set to 7 (111)
-	uint16_t Size : 1; // 0 = 16, 1 = 32
+	uint16_t SegmentSelector;
+	uint16_t Reserved : 5;
+	uint16_t Zeros1 : 3;
+	uint16_t Accessed : 1;
+	uint16_t Readable : 1;
+	uint16_t Conforming : 1;
+	uint16_t Type : 1; // 1 = code | 0 = data
+	uint16_t DescriptorType : 1; // 0 = system segment | 1 = code or data
 	uint16_t DPL : 2;
 	uint16_t Present : 1;
 	uint16_t Offset2;
-}*PIDT_INTERRUPT_ENTRY64;
+}* PIDT_INTERRUPT_ENTRY64;
 
 typedef struct IDT_INTERRUPT_ENTRY128 // all in physical memory
 {
 	uint16_t Offset1;
 	uint16_t SegmentSelector;
 	uint16_t IST : 3;
-	uint16_t Unk1 : 5;
-	uint16_t Type : 4;
-	uint16_t Unk2 : 1;
+	uint16_t Unk1 : 5; // set to 0
+	uint16_t Accessed : 1;
+	uint16_t Readable : 1;
+	uint16_t Conforming : 1;
+	uint16_t Type : 1; // 1 = code | 0 = data
+	uint16_t DescriptorType : 1; // 0 = system segment | 1 = code or data
 	uint16_t DPL : 2;
 	uint16_t Present : 1;
 	uint16_t Offset2;
@@ -1347,8 +1357,11 @@ typedef struct IDT_INTERRUPT_ENTRY128 // all in physical memory
 
 typedef struct VMX_POINTER_TABLE_ENTRY
 {
-	PVOID VMCS; // Virtual Machine Control Structure virtual address that points to the physical address that holds the vmcs
-	PVOID VMXON; // vmxon region virtual address that points to the physical address that holds the vmxon region
+	uint32_t ApicId;
+	PVOID VMCSReference; // Virtual Machine Control Structure virtual address that points to the physical address that holds the vmcs
+	PVOID VMXONReference; // vmxon region virtual address that points to the physical address that holds the vmxon region
+	PVOID VMCS; // virtual address of the vmcs
+	PVOID VMXON; // virtual address of vmxon
 }* PVMX_POINTER_TABLE_ENTRY;
 
 typedef struct CODE_SEGMENT_DESCRIPTOR
@@ -1446,3 +1459,8 @@ typedef struct NONPRESENT_DESCRIPTOR
 	uint64_t AvailableUpper16 : 16; // 56 bits of total available space
 }* PNONPRESENT_DESCRIPTOR;
 #pragma pack(pop)
+
+constexpr VM_OPERAND_ENCODING_FIELD CreateVmOperandEncodingFieldFromVMCSOffset(uint16_t Offset)
+{
+	return {};
+}

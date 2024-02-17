@@ -13,7 +13,7 @@
 namespace Functions
 {
 	// asm functions
-	extern "C" int enable_vmx(PVOID VmxOnRegion);
+	extern "C" int __stdcall enable_vmx(PVOID VmxOnRegion);
 	extern "C" void DebugBreakpoint(LPCSTR Reason);
 	extern "C" int set_vmcs(PVOID ControlStructure);
 	extern "C" int remove_vmcs(PVOID ControlStructure);
@@ -38,6 +38,10 @@ namespace Functions
 	extern "C" SEGMENT_SELECTOR __readss();
 	extern "C" SEGMENT_SELECTOR __readtr();
 	extern "C" uint64_t ipi_entry(PVOID);
+	extern "C" bool is_x2apic_enabled();
+	extern "C" void setvirtipi(PVOID VirtualizeIpiRoutine);
+	extern "C" bool is_apic_enabled();
+	extern "C" uint32_t get_xapic_id();
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);
@@ -54,7 +58,9 @@ namespace Functions
 	PVOID ToCanocialVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 	PVOID ToNonCanonicalVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 	bool InitalizeApicIdTable();
-	bool* GetApicIdTable();
+	void AddToApicIdTable(uint32_t ApicId, bool Value);
+	bool GetValueFromApicIdTable(uint32_t ApicId);
+	uint64_t GetApicIdTableSize();
 	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector);
 	GDT_SEGMENT_REGISTER GetSegmentRegister(SEGMENT_SELECTOR Selector);
 	PSEGMENT_DESCRIPTOR GetSegmentDescriptor(SEGMENT_SELECTOR Selector);

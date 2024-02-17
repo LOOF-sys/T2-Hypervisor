@@ -37,7 +37,8 @@ uint64_t GlobalPoolsTableIndex = 0;
 uint64_t GlobalContiguousMemoryTableIndex = 0;
 void** GlobalPoolsTable = {};
 void** GlobalContiguousMemoryTable = {};
-bool* ApicIdTable = {};
+PAPIC_ID ApicIdTable = {};
+uint64_t ApicIdIdx = 0;
 bool Allocating = false;
 
 namespace Functions
@@ -332,14 +333,26 @@ namespace Functions
 
 	bool InitalizeApicIdTable()
 	{
-		ApicIdTable = (bool*)AllocateAlignedMemory(NonPagedPool, 0x1000, 0x1000, { false, AT_VIRTUAL, 0x1000 }).AlignedVirtualAddr;
+		ApicIdTable = (PAPIC_ID)AllocateAlignedMemory(NonPagedPool, 0x1000, 0x1000, { false, AT_VIRTUAL, 0x1000 }).AlignedVirtualAddr;
 		if (!ApicIdTable) return false;
 		return true;
 	}
 
-	bool* GetApicIdTable()
+	uint64_t GetApicIdTableSize()
 	{
-		return ApicIdTable;
+		return ApicIdIdx;
+	}
+
+	// create a spinlock system to increment the value and index every entry of each processor into the Apic Id Table
+	void AddToApicIdTable(uint32_t ApicId, bool Value)
+	{	
+		ApicIdTable[ApicIdIdx] = { ApicId, Value };
+		InterlockedAdd64((PLONG64)&ApicIdIdx, 1);
+	}
+
+	bool GetValueFromApicIdTable(uint32_t ApicId)
+	{
+		for (uint64_t i = 0; i < ApicIdIdx; i++) if (ApicIdTable[i].ApicId == ApicId) return ApicIdTable[i].Value;
 	}
 
 	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector)

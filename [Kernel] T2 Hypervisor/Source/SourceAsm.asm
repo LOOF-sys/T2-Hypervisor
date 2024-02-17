@@ -1,3 +1,7 @@
+.data
+
+virtIpi dq 0
+
 .code
 pushaq MACRO
     push rax
@@ -112,6 +116,30 @@ and rax, 0FFh
 ret
 getphysicaladdresswidth endp
 
+is_apic_enabled proc
+mov rcx, 1Bh
+rdmsr
+xor rcx, rcx
+shl rdx, 32
+or rcx, rax
+or rcx, rdx
+and rcx, 800h
+mov rax, rcx
+ret
+is_apic_enabled endp
+
+is_x2apic_enabled proc
+mov rcx, 1Bh
+rdmsr
+xor rcx, rcx
+shl rdx, 32
+or rcx, rax
+or rcx, rdx
+and rcx, 400h
+mov rax, rcx
+ret
+is_x2apic_enabled endp
+
 supportsx2apic proc
 mov rax, 1
 cpuid
@@ -145,10 +173,10 @@ get_vmcs endp
 
 start_vm proc ; passes the current thread to the VM
 vmlaunch
-jz error ; if vmlaunch fails, jump to the handler block
-mov rax, 1
+jz error ; check to see what kind of failure
+mov rax, 1 ; failure with no error code (check all pre-launch requirements)
 ret
-error:
+error: ; failed with error code
 mov rax, 0
 ret
 start_vm endp
@@ -176,10 +204,17 @@ DebugBreakpoint endp
 get_apic_id proc
 mov rax, 1
 cpuid
-and rbx, 7F800000h ; zero out all bits except for the APIC ID
+and rbx, 0FF000000h ; zero out all bits except for the APIC ID
 mov rax, rbx
 ret
 get_apic_id endp
+
+get_xapic_id proc
+mov rax, 0Bh
+cpuid
+mov rax, rdx
+ret
+get_xapic_id endp
 
 __readrsp proc
 mov rax, rsp
@@ -221,9 +256,14 @@ str rax
 ret
 __readtr endp
 
+setvirtipi proc
+mov virtIpi, rcx
+ret
+setvirtipi endp
+
 ipi_entry proc
 mov rcx, rsp
-call IpiVirtualize
+call virtIpi
 ret ; returns only if it failed, return value is the error code the cpu provided for vmlaunch
 ipi_entry endp
 
