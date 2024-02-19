@@ -200,7 +200,7 @@ void MainFunction(PVOID Args)
 		return;
 	}
 
-	DbgPrintEx(0, 0, "Successfully virtualized\n");
+	DbgPrintEx(0, 0, "This should never be reached\n");
 	ExitThread(0);
 	return;
 }

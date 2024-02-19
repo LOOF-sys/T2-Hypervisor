@@ -254,6 +254,7 @@ namespace Functions
 	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
 	{
 		ControlStructure->GuestStateArea.VMCSLinkPointer = ~(uint64_t)1;
+		ControlStructure->RevisionId = (readvmxbasic() & 0x7FFFFFFF);
 
 		// Pin Based Vm Execution Controls
 		AutoSetupVMCSField(0x48D, (uint32_t*)&ControlStructure->VmExectionControlFields.PinBasedVmExecutionControls);
@@ -375,7 +376,6 @@ namespace Functions
 		DESCRIPTOR_TABLE_REGISTER LDT = {};
 		auto LDTDescriptor = (PLDT_DESCRIPTOR)&GDT[Selector];
 
-		DbgPrintEx(0, 0, "GDT BaseAddress: %p, LDT Descriptor: %p\n", GDT, LDTDescriptor);
 		uint64_t BaseAddress = (LDTDescriptor->BaseAddressLower24 | LDTDescriptor->BaseAddressUpper40);
 		uint64_t Limit = (LDTDescriptor->SegmentLimit | LDTDescriptor->SegementLimitUpper4);
 		LDT.BaseAddress = BaseAddress;
@@ -387,9 +387,15 @@ namespace Functions
 	{
 		DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};
 		getgdt(&GDT);
-		LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector().Selector);
+		
+		PSEGMENT_DESCRIPTOR Descriptor = {};
+		if (!getldtselector().Selector) // LDT is disabled, therefore can only be in the gdt
+		{
+			LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector().Selector);
+			Descriptor = (!Selector.TableIndicator ? (PSEGMENT_DESCRIPTOR) & ((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR) & ((void**)LDT.BaseAddress)[Selector.Selector]);
+		}
+		Descriptor = (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector];
 
-		auto Descriptor = (!Selector.Selector ? (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR)&((void**)LDT.BaseAddress)[Selector.Selector]);
 		GDT_SEGMENT_REGISTER SegmentRegister = {};
 		SegmentRegister.Selector = Selector;
 		SegmentRegister.BaseAddress = (uint64_t)Descriptor;
