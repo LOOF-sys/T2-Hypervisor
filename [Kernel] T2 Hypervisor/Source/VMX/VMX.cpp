@@ -62,6 +62,5 @@ namespace vmx
 	VMX_POINTER_TABLE_ENTRY GetVmxPointerTableEntry(uint32_t ApicId)
 	{
 		for (uint64_t i = 0; i < VmxPointerTableIdx; i++) if (VmxPointerTable[i].ApicId == ApicId) return VmxPointerTable[i];
-		DbgPrintEx(0, 0, "Fatal Error with apic id: %lu\n", ApicId);
 	}
 }

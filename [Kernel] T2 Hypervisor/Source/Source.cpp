@@ -186,7 +186,6 @@ void MainFunction(PVOID Args)
 		VmxPointerTableEntry.VMXON = VmxOnDetailedMemory.AlignedVirtualAddr;
 		VmxPointerTableEntry.VMXONReference = VmxOnDetailedMemory.Reference.AlignedVirtualAddr;
 		VmxPointerTableEntry.ApicId = Entry.ApicId;
-		DbgPrintEx(0, 0, "Apic Id %lu\n", Entry.ApicId);
 		vmx::AddToVmxPointerTable(VmxPointerTableEntry);
 	}
 

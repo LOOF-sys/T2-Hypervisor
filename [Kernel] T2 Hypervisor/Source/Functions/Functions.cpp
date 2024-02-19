@@ -373,11 +373,11 @@ namespace Functions
 	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector)
 	{
 		DESCRIPTOR_TABLE_REGISTER LDT = {};
-		auto LDTDescriptor = (PLDT_DESCRIPTOR)GDT[Selector];
+		auto LDTDescriptor = (PLDT_DESCRIPTOR)&GDT[Selector];
 
+		DbgPrintEx(0, 0, "GDT BaseAddress: %p, LDT Descriptor: %p\n", GDT, LDTDescriptor);
 		uint64_t BaseAddress = (LDTDescriptor->BaseAddressLower24 | LDTDescriptor->BaseAddressUpper40);
 		uint64_t Limit = (LDTDescriptor->SegmentLimit | LDTDescriptor->SegementLimitUpper4);
-
 		LDT.BaseAddress = BaseAddress;
 		LDT.Limit = Limit;
 		return LDT;
