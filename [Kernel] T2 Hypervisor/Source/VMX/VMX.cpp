@@ -5,6 +5,7 @@ using namespace Functions;
 
 PVMX_POINTER_TABLE_ENTRY VmxPointerTable = {};
 uint64_t VmxPointerTableIdx = 0;
+KSPIN_LOCK VmxSpinLock = false;
 
 namespace vmx
 {
@@ -52,8 +53,10 @@ namespace vmx
 	// create a spinlock system to increment the value and index every entry of each processor into the Vmx Pointer Table
 	void AddToVmxPointerTable(VMX_POINTER_TABLE_ENTRY Entry)
 	{
+		AcquireSpinLock(&VmxSpinLock);
 		VmxPointerTable[VmxPointerTableIdx] = Entry;
-		InterlockedAdd64((PLONG64)&VmxPointerTableIdx, 1);
+		++VmxPointerTableIdx;
+		ReleaseSpinLock(&VmxSpinLock);
 	}
 
 	VMX_POINTER_TABLE_ENTRY GetVmxPointerTableEntry(uint32_t ApicId)

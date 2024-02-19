@@ -42,6 +42,8 @@ namespace Functions
 	extern "C" void setvirtipi(PVOID VirtualizeIpiRoutine);
 	extern "C" bool is_apic_enabled();
 	extern "C" uint32_t get_xapic_id();
+	extern "C" bool obtain_lock(PBYTE SpinLock);
+	extern "C" void enter_spin_wait(PBYTE SpinLock);
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);
@@ -64,4 +66,6 @@ namespace Functions
 	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector);
 	GDT_SEGMENT_REGISTER GetSegmentRegister(SEGMENT_SELECTOR Selector);
 	PSEGMENT_DESCRIPTOR GetSegmentDescriptor(SEGMENT_SELECTOR Selector);
+	void AcquireSpinLock(PKSPIN_LOCK LockVariable);
+	void ReleaseSpinLock(PKSPIN_LOCK LockVariable);
 }

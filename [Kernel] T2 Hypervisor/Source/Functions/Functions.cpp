@@ -31,6 +31,8 @@ extern "C" SEGMENT_SELECTOR __readfs();
 extern "C" SEGMENT_SELECTOR __readgs();
 extern "C" SEGMENT_SELECTOR __readss();
 extern "C" SEGMENT_SELECTOR __readtr();
+extern "C" bool obtain_lock(PBYTE SpinLock);
+extern "C" void enter_spin_wait(PBYTE SpinLock);
 
 constexpr uint64_t GlobalMemoryTablesSize = sizeof(PVOID) * 4096;
 uint64_t GlobalPoolsTableIndex = 0;
@@ -40,6 +42,7 @@ void** GlobalContiguousMemoryTable = {};
 PAPIC_ID ApicIdTable = {};
 uint64_t ApicIdIdx = 0;
 bool Allocating = false;
+KSPIN_LOCK ApicSpinLock = false;
 
 namespace Functions
 {
@@ -159,6 +162,16 @@ namespace Functions
 		}
 
 		return DetailedMemory;
+	}
+
+	void AcquireSpinLock(PKSPIN_LOCK LockVariable)
+	{
+		return enter_spin_wait((PBYTE)LockVariable);
+	}
+
+	void ReleaseSpinLock(PKSPIN_LOCK LockVariable)
+	{
+		*LockVariable = 0;
 	}
 
 	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo, INITALIZE_WITH_REFERENCE InitalizeWithReference)
@@ -346,8 +359,10 @@ namespace Functions
 	// create a spinlock system to increment the value and index every entry of each processor into the Apic Id Table
 	void AddToApicIdTable(uint32_t ApicId, bool Value)
 	{	
+		AcquireSpinLock(&ApicSpinLock);
 		ApicIdTable[ApicIdIdx] = { ApicId, Value };
-		InterlockedAdd64((PLONG64)&ApicIdIdx, 1);
+		++ApicIdIdx;
+		ReleaseSpinLock(&ApicSpinLock);
 	}
 
 	bool GetValueFromApicIdTable(uint32_t ApicId)

@@ -261,6 +261,42 @@ mov virtIpi, rcx
 ret
 setvirtipi endp
 
+obtain_lock proc ; tries to lock the bus and checks if successful with bit operation
+mov rax, 0
+mov rbx, 1
+cmp rax, rbx ; set CF to 1
+lock bts qword ptr [rcx], rax
+jb locked
+xor rax, rax
+ret
+locked:
+mov rax, 1
+ret
+obtain_lock endp
+
+enter_spin_wait proc
+mov r8, cr8
+mov r9, 15 ; disable all interrupts
+mov cr8, r9
+jmp spin
+spinlocked:
+pause
+spin:
+cmp qword ptr [rcx], 1
+je spinlocked ; spinlock is locked (set to 1)
+mov rax, 0
+mov rbx, 1
+cmp rax, rbx ; set CF to 1
+lock bts qword ptr [rcx], rax ; sets the CF flag to the specified bit of [rcx] (0) and then sets the specified bit to 1
+jnc locked ; check if CF = 0
+pause
+jmp spin
+locked:
+mov cr8, r8
+xor rax, rax
+ret
+enter_spin_wait endp
+
 ipi_entry proc
 mov rcx, rsp
 call virtIpi
