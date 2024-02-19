@@ -104,7 +104,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	bool ErrorCode = start_vm();
 	if (!ErrorCode)
 	{
-		DbgPrintEx(0, 0, "Failure occured with error code (post-launch checks)\n");
+		DebugBreakpoint(nullptr); // to figure out whats causing page fault we can just trace with a breakpoint
+		DbgPrintEx(0, 0, "Failure occured with error code (post-launch checks)\n"); // this is where the hypervisor currently stands (then it has a page fault after the return so idk where thats happening)
 	}
 	else
 	{
@@ -195,7 +196,6 @@ void MainFunction(PVOID Args)
 	{
 		DbgPrintEx(0, 0, "Could not virtualize the processor %llu\n", ErrorCode);
 		DeallocateAllDriverMemory();
-		enable_interrupts();
 		ExitThread(0);
 		return;
 	}
