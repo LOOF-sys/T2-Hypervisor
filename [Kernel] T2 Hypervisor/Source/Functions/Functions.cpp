@@ -351,23 +351,23 @@ namespace Functions
 		return true;
 	}
 
+	PAPIC_ID GetApicIdTable()
+	{
+		return ApicIdTable;
+	}
+
 	uint64_t GetApicIdTableSize()
 	{
 		return ApicIdIdx;
 	}
 
 	// create a spinlock system to increment the value and index every entry of each processor into the Apic Id Table
-	void AddToApicIdTable(uint32_t ApicId, bool Value)
-	{	
+	void AddToApicIdTable(uint32_t ApicId)
+	{
 		AcquireSpinLock(&ApicSpinLock);
-		ApicIdTable[ApicIdIdx] = { ApicId, Value };
+		ApicIdTable[ApicIdIdx] = { ApicId };
 		++ApicIdIdx;
 		ReleaseSpinLock(&ApicSpinLock);
-	}
-
-	bool GetValueFromApicIdTable(uint32_t ApicId)
-	{
-		for (uint64_t i = 0; i < ApicIdIdx; i++) if (ApicIdTable[i].ApicId == ApicId) return ApicIdTable[i].Value;
 	}
 
 	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector)

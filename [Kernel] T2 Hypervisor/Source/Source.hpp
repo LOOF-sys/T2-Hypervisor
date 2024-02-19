@@ -1318,7 +1318,6 @@ typedef enum HYPERVISOR_ERROR_CODES
 typedef struct APIC_ID
 {
 	uint32_t ApicId;
-	bool Value;
 }* PAPIC_ID;
 
 typedef struct IDT_INTERRUPT_ENTRY64

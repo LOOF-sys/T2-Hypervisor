@@ -7,7 +7,7 @@ HANDLE Thread = {};
 // gets all apic ids to use for pages since u cant allocate during an IPI
 uint64_t IpiSetupVmx()
 {
-	AddToApicIdTable(get_xapic_id(), true);
+	AddToApicIdTable(get_xapic_id());
 	return 0;
 }
 
@@ -155,39 +155,39 @@ void MainFunction(PVOID Args)
 	}
 	disable_interrupts();
 
+	PAPIC_ID ApicIdTable = GetApicIdTable();
 	for (uint16_t i = 0; i < GetApicIdTableSize(); i++)
 	{
-		if (GetValueFromApicIdTable(i))
+		APIC_ID Entry = ApicIdTable[i];
+		VMX_POINTER_TABLE_ENTRY VmxPointerTableEntry = {};
+		DETAILED_MEMORY VmcsDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL, 0x1000 });
+		if (!VmcsDetailedMemory.PhysicalAddress || !VmcsDetailedMemory.VirtualAddress || !VmcsDetailedMemory.AlignedVirtualAddr)
 		{
-			VMX_POINTER_TABLE_ENTRY VmxPointerTableEntry = {};
-			DETAILED_MEMORY VmcsDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL, 0x1000 });
-			if (!VmcsDetailedMemory.PhysicalAddress || !VmcsDetailedMemory.VirtualAddress || !VmcsDetailedMemory.AlignedVirtualAddr)
-			{
-				DbgPrintEx(0, 0, "Failed to create VMX entry [1], aborting process\n");
-				DeallocateAllDriverMemory();
-				enable_interrupts();
-				ExitThread(0);
-				return;
-			}
-			VmxPointerTableEntry.VMCS = VmcsDetailedMemory.AlignedVirtualAddr;
-			VmxPointerTableEntry.VMCSReference = VmcsDetailedMemory.Reference.AlignedVirtualAddr;
-
-			DETAILED_MEMORY VmxOnDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL, 0x1000 });
-			if (!VmxOnDetailedMemory.PhysicalAddress || !VmxOnDetailedMemory.VirtualAddress || !VmxOnDetailedMemory.AlignedVirtualAddr)
-			{
-				DbgPrintEx(0, 0, "Failed to create VMX entry [2], aborting process\n");
-				DeallocateAllDriverMemory();
-				enable_interrupts();
-				ExitThread(0);
-				return;
-			}
-			uint32_t RevisionId = (readvmxbasic() & 0x7FFFFFFF);
-			memcpy(VmxOnDetailedMemory.AlignedVirtualAddr, &RevisionId, sizeof(RevisionId));
-			VmxPointerTableEntry.VMXON = VmxOnDetailedMemory.AlignedVirtualAddr;
-			VmxPointerTableEntry.VMXONReference = VmxOnDetailedMemory.Reference.AlignedVirtualAddr;
-			VmxPointerTableEntry.ApicId = get_xapic_id();
-			vmx::AddToVmxPointerTable(VmxPointerTableEntry);
+			DbgPrintEx(0, 0, "Failed to create VMX entry [1], aborting process\n");
+			DeallocateAllDriverMemory();
+			enable_interrupts();
+			ExitThread(0);
+			return;
 		}
+		VmxPointerTableEntry.VMCS = VmcsDetailedMemory.AlignedVirtualAddr;
+		VmxPointerTableEntry.VMCSReference = VmcsDetailedMemory.Reference.AlignedVirtualAddr;
+
+		DETAILED_MEMORY VmxOnDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0x1000, { true, AT_PHYSICAL, 0x1000 });
+		if (!VmxOnDetailedMemory.PhysicalAddress || !VmxOnDetailedMemory.VirtualAddress || !VmxOnDetailedMemory.AlignedVirtualAddr)
+		{
+			DbgPrintEx(0, 0, "Failed to create VMX entry [2], aborting process\n");
+			DeallocateAllDriverMemory();
+			enable_interrupts();
+			ExitThread(0);
+			return;
+		}
+		uint32_t RevisionId = (readvmxbasic() & 0x7FFFFFFF);
+		memcpy(VmxOnDetailedMemory.AlignedVirtualAddr, &RevisionId, sizeof(RevisionId));
+		VmxPointerTableEntry.VMXON = VmxOnDetailedMemory.AlignedVirtualAddr;
+		VmxPointerTableEntry.VMXONReference = VmxOnDetailedMemory.Reference.AlignedVirtualAddr;
+		VmxPointerTableEntry.ApicId = Entry.ApicId;
+		DbgPrintEx(0, 0, "Apic Id %lu\n", Entry.ApicId);
+		vmx::AddToVmxPointerTable(VmxPointerTableEntry);
 	}
 
 	setvirtipi(IpiVirtualize);

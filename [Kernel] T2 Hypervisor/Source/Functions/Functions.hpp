@@ -60,7 +60,7 @@ namespace Functions
 	PVOID ToCanocialVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 	PVOID ToNonCanonicalVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 	bool InitalizeApicIdTable();
-	void AddToApicIdTable(uint32_t ApicId, bool Value);
+	void AddToApicIdTable(uint32_t ApicId);
 	bool GetValueFromApicIdTable(uint32_t ApicId);
 	uint64_t GetApicIdTableSize();
 	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector);
@@ -68,4 +68,5 @@ namespace Functions
 	PSEGMENT_DESCRIPTOR GetSegmentDescriptor(SEGMENT_SELECTOR Selector);
 	void AcquireSpinLock(PKSPIN_LOCK LockVariable);
 	void ReleaseSpinLock(PKSPIN_LOCK LockVariable);
+	PAPIC_ID GetApicIdTable();
 }
