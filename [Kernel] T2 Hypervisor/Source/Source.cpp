@@ -102,15 +102,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	}
 
 	bool ErrorCode = start_vm();
-	if (!ErrorCode)
-	{
-		DebugBreakpoint(nullptr); // to figure out whats causing page fault we can just trace with a breakpoint
-		DbgPrintEx(0, 0, "Failure occured with error code (post-launch checks)\n"); // this is where the hypervisor currently stands (then it has a page fault after the return so idk where thats happening)
-	}
-	else
-	{
-		DbgPrintEx(0, 0, "Failure occured with no error code (pre-launch checks\n");
-	}
+	if (!ErrorCode) DbgPrintEx(0, 0, "Failure occured with error code (post-launch checks)\n"); else DbgPrintEx(0, 0, "Failure occured with no error code (pre-launch checks\n");
+	vmx::CheckVmcsAbortIndicator((PVM_CONTROL_STRUCTURE)VmxPointerTableEntry.VMCS);
 	return HV_VMX_ENTRY_FAILED;
 }
 
@@ -194,7 +187,7 @@ void MainFunction(PVOID Args)
 	enable_interrupts();
 	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)ipi_entry, NULL) != 0)
 	{
-		DbgPrintEx(0, 0, "Could not virtualize the processor %llu\n", ErrorCode);
+		DbgPrintEx(0, 0, "Could not virtualize the processor with code: %llu\n", ErrorCode);
 		DeallocateAllDriverMemory();
 		ExitThread(0);
 		return;

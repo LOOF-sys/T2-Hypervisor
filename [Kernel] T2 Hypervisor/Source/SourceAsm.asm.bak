@@ -283,7 +283,6 @@ spinlocked:
 pause
 spin:
 cmp qword ptr [rcx], 1
-int 3
 je spinlocked ; spinlock is locked (set to 1)
 mov rax, 0
 mov rbx, 1
@@ -300,7 +299,9 @@ enter_spin_wait endp
 
 ipi_entry proc
 mov rcx, rsp
+sub rsp, 8 ; preserve return address
 call virtIpi
+add rsp, 8
 ret ; returns only if it failed, return value is the error code the cpu provided for vmlaunch
 ipi_entry endp
 

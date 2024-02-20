@@ -97,7 +97,7 @@ ret
 readvmxbasic endp
 
 set_vmcs proc
-vmptrld qword ptr [rcx] ; for some reason keeps throwing #UD
+vmptrld qword ptr [rcx] ;
 mov rbx, 1
 jb fail
 mov rbx, 2
@@ -299,7 +299,9 @@ enter_spin_wait endp
 
 ipi_entry proc
 mov rcx, rsp
+sub rsp, 8 ; preserve return address
 call virtIpi
+add rsp, 8
 ret ; returns only if it failed, return value is the error code the cpu provided for vmlaunch
 ipi_entry endp
 
