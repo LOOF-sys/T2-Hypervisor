@@ -55,7 +55,6 @@ namespace Functions
 	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL, 0x1000 });
 	PVOID GetPhysicalAddressFromVirtual(PVOID VirtualAddress);
 	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure);
-	uint64_t ReadVMCS(VM_OPERAND_ENCODING_FIELD EncodingField);
 	NTSTATUS CreateThread(PHANDLE Thread, KSTART_ROUTINE EntryPoint, PVOID Arguments);
 	PVOID ToCanocialVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 	PVOID ToNonCanonicalVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);

@@ -174,6 +174,7 @@ get_vmcs endp
 start_vm proc ; passes the current thread to the VM
 vmlaunch
 jz error ; check to see what kind of failure
+fatal:
 mov rax, 1 ; failure with no error code (check all pre-launch requirements)
 ret
 error: ; failed with error code

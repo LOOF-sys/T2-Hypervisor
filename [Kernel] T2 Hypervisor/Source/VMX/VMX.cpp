@@ -30,8 +30,18 @@ namespace vmx
 		for (uint64_t i = 0; i < VmxPointerTableIdx; i++) if (VmxPointerTable[i].ApicId == ApicId) return VmxPointerTable[i];
 	}
 
-	void CheckVmcsAbortIndicator(PVM_CONTROL_STRUCTURE Vmcs)
+	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs)
 	{
-		DbgPrintEx(0, 0, "RIP: %p, Vmcs Revision Id: %lu, Vmcs Abort Reason: %lu\n", Vmcs->GuestStateArea.RIP, Vmcs->RevisionId, Vmcs->VmcsAbortIndicator);
+		PVOID RIP = nullptr;
+		EXIT_REASON ExitReason = {};
+
+		uint8_t ErrorCode = __vmx_vmread(VMREAD_PREDEFINED_EXIT_REASON, (size_t*)&ExitReason);
+		if (!ASM_SUCCESS(ErrorCode)) DbgPrintEx(0, 0, "(1) vmread failed %lu\n", ErrorCode);
+
+		ErrorCode = __vmx_vmread(VMREAD_PREDEFINED_GUEST_RIP, (size_t*)&RIP);
+		if (!ASM_SUCCESS(ErrorCode)) DbgPrintEx(0, 0, "(2) vmread failed %lu\n", ErrorCode);
+
+		DbgPrintEx(0, 0, "RIP: %p, Vmcs Revision Id: %lu, Vmcs Abort Reason: %lu\n", (PVOID)RIP, Vmcs->RevisionId, Vmcs->VmcsAbortIndicator);
+		DbgPrintEx(0, 0, "VM-Exit Reason: %lu, Vmcs Entry Failed: %lu\n", (ExitReason.BasicExitReason & 0xff), (ExitReason.VmEntryFailure & 1));
 	}
 }

@@ -97,7 +97,7 @@ ret
 readvmxbasic endp
 
 set_vmcs proc
-vmptrld qword ptr [rcx] ; for some reason keeps throwing #UD
+vmptrld qword ptr [rcx] ;
 mov rbx, 1
 jb fail
 mov rbx, 2
@@ -174,6 +174,7 @@ get_vmcs endp
 start_vm proc ; passes the current thread to the VM
 vmlaunch
 jz error ; check to see what kind of failure
+fatal:
 mov rax, 1 ; failure with no error code (check all pre-launch requirements)
 ret
 error: ; failed with error code

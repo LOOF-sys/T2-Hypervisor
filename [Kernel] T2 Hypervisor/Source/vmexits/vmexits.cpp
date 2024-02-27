@@ -5,5 +5,8 @@
 // vmexits namespace
 namespace vmexits
 {
+	void VmExitHandler()
+	{
 
+	}
 }
