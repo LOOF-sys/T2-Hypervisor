@@ -241,6 +241,7 @@ namespace Functions
 		return FieldBits.value();
 	}
 
+	// outdated (vmcs rejects direct writes)
 	void AutoSetupVMCSField(uint32_t MSRCode, uint32_t* Field)
 	{
 		uint64_t BitIndicators = __readmsr(MSRCode);
@@ -253,9 +254,9 @@ namespace Functions
 	// using the documented "all" bit msrs to show every reserved bits exact value
 	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
 	{
-		ControlStructure->GuestStateArea.VMCSLinkPointer = ~(uint64_t)1;
 		ControlStructure->RevisionId = (readvmxbasic() & 0x7FFFFFFF);
 
+		/*
 		// Pin Based Vm Execution Controls
 		AutoSetupVMCSField(0x48D, (uint32_t*)&ControlStructure->VmExectionControlFields.PinBasedVmExecutionControls);
 
@@ -276,7 +277,7 @@ namespace Functions
 
 		// Vm Entry Controls
 		AutoSetupVMCSField(0x490, (uint32_t*)&ControlStructure->VmEntryControlFields.VmEntryControls);
-
+		*/
 		//DbgPrintEx(0, 0, "Test: %lu\n", ControlStructure->VmExectionControlFields.SecondaryProcessorBasedVmExecutionControls);
 		// continue to finish the auto reserved bit settings of all of the fields that have reserved bits
 	}

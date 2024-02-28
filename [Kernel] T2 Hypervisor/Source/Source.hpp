@@ -38,6 +38,10 @@
 #define InitalizeVmOperandEncodingField(Field, accessType, index, fieldType, fieldWidth) Field.AccessType = accessType; Field.Index = index; Field.FieldType = fieldType; Field.FieldWidth = fieldWidth
 #define USING_STDCOUT std::ostream std_cout; std::nl_specifier std_endl
 #define APIC_ID_TABLE_SIZE 0xff
+#define ACCESS_RIGHTS_2UINT64(AccessRights) (AccessRights.Available | AccessRights.Big | AccessRights.CodeSegmentTypeFlag | AccessRights.DescriptorType | AccessRights.DPL | AccessRights.Granularity | AccessRights.Present | AccessRights.Reserved1 | AccessRights.Reserved2 | AccessRights.SegmentType | AccessRights.Usable)
+#define INTERRUPTABILITY_STATE_2UINT64(InterruptabilityState) (InterruptabilityState.BlockingByMovSS | InterruptabilityState.BlockingByNMI | InterruptabilityState.BlockingBySMI | InterruptabilityState.BlockingBySti | InterruptabilityState.EnclaveInterruption | InterruptabilityState.Reserved)
+#define SEGMENT_SELECTOR_2UINT64(SegSelector) (SegSelector.CPL | SegSelector.Selector | SegSelector.TableIndicator)
+#define GUEST_INTERRUPT_STATUS_2UINT64(GuestInterruptStatus) (GuestInterruptStatus.RequestingVirtualMemory | GuestInterruptStatus.ServiceingVirtualMemory)
 
 /* vmread encodings */
 #define VMREAD_TYPE_FULLTYPE 0
@@ -84,7 +88,7 @@
 #define VMREAD_GUESTSTATE_FS_LIMIT 0x4808
 #define VMREAD_GUESTSTATE_GS_LIMIT 0x480A
 #define VMREAD_GUESTSTATE_LDTR_LIMIT 0x480C
-#define VMREAD_GUESTSTATE_FS_LIMIT 0x480E
+#define VMREAD_GUESTSTATE_TR_LIMIT 0x480E
 #define VMREAD_GUESTSTATE_GDTR_LIMIT 0x4810
 #define VMREAD_GUESTSTATE_IDTR_LIMIT 0x4812
 #define VMREAD_GUESTSTATE_ES_ACCESS_RIGHTS 0x4814
@@ -102,9 +106,27 @@
 #define VMREAD_GUESTSTATE_VMX_PREEMPTION_TIMER 0x482E
 #define VMREAD_GUESTSTATE_FVMCS_LINK_POINTER 0x2800 // full
 #define VMREAD_GUESTSTATE_HVMCS_LINK_POINTER 0x2801 // high
+#define VMREAD_GUESTSTATE_ES_SELECTOR 0x800
+#define VMREAD_GUESTSTATE_CS_SELECTOR 0x802
+#define VMREAD_GUESTSTATE_SS_SELECTOR 0x804
+#define VMREAD_GUESTSTATE_DS_SELECTOR 0x806
+#define VMREAD_GUESTSTATE_FS_SELECTOR 0x808
+#define VMREAD_GUESTSTATE_GS_SELECTOR 0x80A
+#define VMREAD_GUESTSTATE_LDTR_SELECTOR 0x80C
+#define VMREAD_GUESTSTATE_TR_SELECTOR 0x80E
+#define VMREAD_GUESTSTATE_INTERRUPT_STATUS 0x810
+#define VMREAD_GUESTSTATE_PML_INDEX 0x812
+#define VMREAD_GUESTSTATE_UINV 0x814
 
 #define VMREAD_EXITINFORMATION_EXIT_REASON 0x4402
 #define VMREAD_PIN_BASED_VM_EXECUTION_CONTROLS 0x4000
+
+/* MSRS */
+#define MSR_IA32_SYSENTER_ESP 0x175
+#define MSR_IA32_SYSENTER_EIP 0x176
+#define MSR_IA32_S_CET 0x6A2
+#define MSR_IA32_INTERRUPT_SSP_TABLE_ADDR 0x6A8
+#define MSR_IA32_SYSENTER_CS 0x174
 
 #if (TEST_MODE)
 #define DbgPrintEx DbgPrintEx
@@ -1512,3 +1534,11 @@ typedef struct NONPRESENT_DESCRIPTOR
 	uint64_t AvailableUpper16 : 16; // 56 bits of total available space
 }* PNONPRESENT_DESCRIPTOR;
 #pragma pack(pop)
+
+typedef enum ACTIVITY_STATE
+{
+	ACTIVITY_STATE_ACTIVE, // running normally
+	ACTIVITY_STATE_HLT, // executed HLT
+	ACTIVITY_STATE_SHUTDOWN, // triple fault or some other serious error
+	ACTIVITY_STATE_WAIT_FOR_SIPI // inactive waiting for a startup IPI
+};

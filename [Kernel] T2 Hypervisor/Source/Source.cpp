@@ -35,16 +35,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	DESCRIPTOR_TABLE_REGISTER GDTR = {};
 	getgdt(&GDTR);
 
-	// GDTR for the vmcs
-	GLOBAL_DESCRIPTOR_TABLE_REGISTER Gdtr = {};
-	Gdtr.BaseAddress = GDTR.BaseAddress;
-	Gdtr.Limit = GDTR.Limit;
-
-	// IDTR for the vmcs
-	INTERRUPT_DESCRIPTOR_TABLE_REGISTER FormattedIDTR = {};
-	FormattedIDTR.BaseAddress = IDTR.BaseAddress;
-	FormattedIDTR.Limit = IDTR.Limit;
-
 	GDT_SEGMENT_REGISTER CS = GetSegmentRegister(__readcs());
 	GDT_SEGMENT_REGISTER SS = GetSegmentRegister(__readss());
 	GDT_SEGMENT_REGISTER DS = GetSegmentRegister(__readds());
@@ -52,6 +42,18 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	GDT_SEGMENT_REGISTER FS = GetSegmentRegister(__readfs());
 	GDT_SEGMENT_REGISTER GS = GetSegmentRegister(__readgs());
 	GDT_SEGMENT_REGISTER TR = GetSegmentRegister(__readtr()); // LDTR not included because the LDT is not used
+
+	INTERRUPTIBILITY_STATE InterruptabilityState = {};
+	GUEST_INTERRUPT_STATUS InterruptStatus = {};
+
+	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
+	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
+	if (!ASM_SUCCESS(VmcsCode))
+	{
+		DbgPrintEx(0, 0, "Failed to set the VMCS with code %llu\n", VmcsCode);
+		__vmx_off();
+		return HV_FAILED_TO_SET_VMCS;
+	}
 
 	__vmx_vmwrite(VMREAD_GUESTSTATE_CR0, __readcr0());
 	__vmx_vmwrite(VMREAD_GUESTSTATE_CR3, __readcr3());
@@ -63,16 +65,49 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMREAD_GUESTSTATE_FS_BASE, FS.BaseAddress);
 	__vmx_vmwrite(VMREAD_GUESTSTATE_GS_BASE, GS.BaseAddress);
 	__vmx_vmwrite(VMREAD_GUESTSTATE_TR_BASE, TR.BaseAddress);
-
-	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
-	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
-	if (!ASM_SUCCESS(VmcsCode))
-	{
-		DbgPrintEx(0, 0, "Failed to set the VMCS with code %llu\n", VmcsCode);
-		__vmx_off();
-		return HV_FAILED_TO_SET_VMCS;
-	}
-	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(Vmcs)); // copy the vmcs in after
+	__vmx_vmwrite(VMREAD_GUESTSTATE_GDTR_BASE, GDTR.BaseAddress);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IDTR_BASE, IDTR.BaseAddress);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_DR7, __readdr(7));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_RSP, RSP);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_RIP, (size_t)return_routine);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_RFLAGS, __readeflags());
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_SYSENTER_ESP, MSR_IA32_SYSENTER_ESP);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_SYSENTER_EIP, MSR_IA32_SYSENTER_EIP);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_S_CET, MSR_IA32_S_CET);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_SSP, 0); // disabled
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR, MSR_IA32_INTERRUPT_SSP_TABLE_ADDR);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_ES_LIMIT, ES.SegmentLimit);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_CS_LIMIT, CS.SegmentLimit);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_SS_LIMIT, SS.SegmentLimit);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_DS_LIMIT, DS.SegmentLimit);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_FS_LIMIT, FS.SegmentLimit);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_GS_LIMIT, GS.SegmentLimit);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_LDTR_LIMIT, 0); // windows doesnt use LDTR
+	__vmx_vmwrite(VMREAD_GUESTSTATE_TR_LIMIT, TR.SegmentLimit);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_GDTR_LIMIT, GDTR.Limit);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IDTR_LIMIT, IDTR.Limit);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_ES_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(ES.AccessRights));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_CS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(CS.AccessRights));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_SS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(SS.AccessRights));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_DS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(DS.AccessRights));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_FS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(FS.AccessRights));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_GS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(GS.AccessRights));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_LDTR_ACCESS_RIGHTS, 0); // not used
+	__vmx_vmwrite(VMREAD_GUESTSTATE_TR_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(TR.AccessRights));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_INTERRUPTIBILITY_STATE, INTERRUPTABILITY_STATE_2UINT64(InterruptabilityState));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_SMBASE, 0);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_SYSENTER_CS, MSR_IA32_SYSENTER_CS);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_VMX_PREEMPTION_TIMER, 0); // disabled
+	__vmx_vmwrite(VMREAD_GUESTSTATE_FVMCS_LINK_POINTER, ~(uint64_t)1);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_ES_SELECTOR, SEGMENT_SELECTOR_2UINT64(ES.Selector));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_CS_SELECTOR, SEGMENT_SELECTOR_2UINT64(CS.Selector));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_SS_SELECTOR, SEGMENT_SELECTOR_2UINT64(SS.Selector));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_DS_SELECTOR, SEGMENT_SELECTOR_2UINT64(DS.Selector));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_FS_SELECTOR, SEGMENT_SELECTOR_2UINT64(FS.Selector));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_GS_SELECTOR, SEGMENT_SELECTOR_2UINT64(GS.Selector));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_LDTR_SELECTOR, 0);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_TR_SELECTOR, SEGMENT_SELECTOR_2UINT64(TR.Selector));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_INTERRUPT_STATUS, GUEST_INTERRUPT_STATUS_2UINT64(InterruptStatus));
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();
