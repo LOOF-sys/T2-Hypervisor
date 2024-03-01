@@ -25,9 +25,6 @@
     <ClCompile Include="Source\Functions\Functions.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Source\vmx\vmx.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="Source\vmexits\vmexits.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -37,9 +34,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Source\Functions\Functions.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\vmx\vmx.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Source\vmexits\vmexits.hpp">

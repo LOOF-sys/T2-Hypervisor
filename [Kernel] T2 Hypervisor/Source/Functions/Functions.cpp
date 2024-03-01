@@ -44,6 +44,11 @@ uint64_t ApicIdIdx = 0;
 bool Allocating = false;
 KSPIN_LOCK ApicSpinLock = false;
 
+// vmx globals
+PVMX_POINTER_TABLE_ENTRY VmxPointerTable = {};
+uint64_t VmxPointerTableIdx = 0;
+KSPIN_LOCK VmxSpinLock = false;
+
 namespace Functions
 {
 	bool InitalizeGlobalMemoryTables()
@@ -416,4 +421,42 @@ namespace Functions
 		auto Descriptor = (!Selector.Selector ? (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR)&((void**)LDT.BaseAddress)[Selector.Selector]);
 		return Descriptor;
 	}
+
+	/* Vmx Functions Begin */
+	bool SetupVmxPointerTable()
+	{
+		VmxPointerTable = (PVMX_POINTER_TABLE_ENTRY)AllocateAlignedMemory(NonPagedPool, 0x2000, 0x1000, { false, AT_VIRTUAL, 0x1000 }).AlignedVirtualAddr;
+		if (!VmxPointerTable) return false;
+		return true;
+	}
+
+	// create a spinlock system to increment the value and index every entry of each processor into the Vmx Pointer Table
+	void AddToVmxPointerTable(VMX_POINTER_TABLE_ENTRY Entry)
+	{
+		AcquireSpinLock(&VmxSpinLock);
+		VmxPointerTable[VmxPointerTableIdx] = Entry;
+		++VmxPointerTableIdx;
+		ReleaseSpinLock(&VmxSpinLock);
+	}
+
+	VMX_POINTER_TABLE_ENTRY GetVmxPointerTableEntry(uint32_t ApicId)
+	{
+		for (uint64_t i = 0; i < VmxPointerTableIdx; i++) if (VmxPointerTable[i].ApicId == ApicId) return VmxPointerTable[i];
+	}
+
+	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs)
+	{
+		PVOID RIP = nullptr;
+		EXIT_REASON ExitReason = {};
+
+		uint8_t ErrorCode = __vmx_vmread(VMREAD_EXITINFORMATION_EXIT_REASON, (size_t*)&ExitReason);
+		if (!ASM_SUCCESS(ErrorCode)) DbgPrintEx(0, 0, "(1) vmread failed %lu\n", ErrorCode);
+
+		ErrorCode = __vmx_vmread(VMREAD_GUESTSTATE_RIP, (size_t*)&RIP);
+		if (!ASM_SUCCESS(ErrorCode)) DbgPrintEx(0, 0, "(2) vmread failed %lu\n", ErrorCode);
+
+		DbgPrintEx(0, 0, "RIP: %p, Vmcs Revision Id: %lu, Vmcs Abort Reason: %lu\n", (PVOID)RIP, Vmcs->RevisionId, Vmcs->VmcsAbortIndicator);
+		DbgPrintEx(0, 0, "VM-Exit Reason: %lu, Vmcs Entry Failed: %lu\n", (ExitReason.BasicExitReason & 0xff), (ExitReason.VmEntryFailure & 1));
+	}
+	/* Vmx Functions End */
 }

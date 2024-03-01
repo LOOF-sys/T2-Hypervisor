@@ -1,6 +1,5 @@
 #include "Source.hpp"
 #include "Functions/Functions.hpp"
-#include "vmx/vmx.hpp"
 using namespace Functions;
 HANDLE Thread = {};
 
@@ -15,7 +14,7 @@ uint64_t IpiSetupVmx()
 uint64_t IpiVirtualize(uint64_t RSP)
 {
 	// vmxon region is initalized when the memory is created
-	VMX_POINTER_TABLE_ENTRY VmxPointerTableEntry = vmx::GetVmxPointerTableEntry(get_xapic_id());
+	VMX_POINTER_TABLE_ENTRY VmxPointerTableEntry = GetVmxPointerTableEntry(get_xapic_id());
 	int Code = enable_vmx(VmxPointerTableEntry.VMXONReference);
 	if (!ASM_SUCCESS(Code))
 	{
@@ -121,7 +120,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();
 	if (!ErrorCode) DbgPrintEx(0, 0, "Failure occured with error code (post-launch checks)\n"); else DbgPrintEx(0, 0, "Failure occured with no error code (pre-launch checks\n");
-	vmx::CheckVmcsFailureReason((PVM_CONTROL_STRUCTURE)VmxPointerTableEntry.VMCS);
+	CheckVmcsFailureReason((PVM_CONTROL_STRUCTURE)VmxPointerTableEntry.VMCS);
 	__vmx_off();
 	return HV_VMX_ENTRY_FAILED;
 }
@@ -146,7 +145,7 @@ void MainFunction(PVOID Args)
 		return;
 	}
 
-	if (!vmx::SetupVmxPointerTable())
+	if (!SetupVmxPointerTable())
 	{
 		DbgPrintEx(0, 0, "Vmx Pointer Table could not be created\n");
 		DeallocateAllDriverMemory();
@@ -199,7 +198,7 @@ void MainFunction(PVOID Args)
 		VmxPointerTableEntry.VMXON = VmxOnDetailedMemory.AlignedVirtualAddr;
 		VmxPointerTableEntry.VMXONReference = VmxOnDetailedMemory.Reference.AlignedVirtualAddr;
 		VmxPointerTableEntry.ApicId = Entry.ApicId;
-		vmx::AddToVmxPointerTable(VmxPointerTableEntry);
+		AddToVmxPointerTable(VmxPointerTableEntry);
 	}
 
 	setvirtipi(IpiVirtualize);

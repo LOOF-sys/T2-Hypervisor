@@ -68,4 +68,8 @@ namespace Functions
 	void AcquireSpinLock(PKSPIN_LOCK LockVariable);
 	void ReleaseSpinLock(PKSPIN_LOCK LockVariable);
 	PAPIC_ID GetApicIdTable();
+	bool SetupVmxPointerTable();
+	void AddToVmxPointerTable(VMX_POINTER_TABLE_ENTRY Entry);
+	VMX_POINTER_TABLE_ENTRY GetVmxPointerTableEntry(uint32_t ApicId);
+	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs);
 }
