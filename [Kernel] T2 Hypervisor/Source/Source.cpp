@@ -71,11 +71,11 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMREAD_GUESTSTATE_RSP, RSP);
 	__vmx_vmwrite(VMREAD_GUESTSTATE_RIP, (size_t)return_routine);
 	__vmx_vmwrite(VMREAD_GUESTSTATE_RFLAGS, __readeflags());
-	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_SYSENTER_ESP, MSR_IA32_SYSENTER_ESP);
-	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_SYSENTER_EIP, MSR_IA32_SYSENTER_EIP);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_SYSENTER_ESP, __readmsr(MSR_IA32_SYSENTER_ESP));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_SYSENTER_EIP, __readmsr(MSR_IA32_SYSENTER_EIP));
 	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_S_CET, MSR_IA32_S_CET);
 	__vmx_vmwrite(VMREAD_GUESTSTATE_SSP, 0); // disabled
-	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR, MSR_IA32_INTERRUPT_SSP_TABLE_ADDR);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR, __readmsr(MSR_IA32_INTERRUPT_SSP_TABLE_ADDR));
 	__vmx_vmwrite(VMREAD_GUESTSTATE_ES_LIMIT, ES.SegmentLimit);
 	__vmx_vmwrite(VMREAD_GUESTSTATE_CS_LIMIT, CS.SegmentLimit);
 	__vmx_vmwrite(VMREAD_GUESTSTATE_SS_LIMIT, SS.SegmentLimit);
@@ -96,9 +96,9 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMREAD_GUESTSTATE_TR_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(TR.AccessRights));
 	__vmx_vmwrite(VMREAD_GUESTSTATE_INTERRUPTIBILITY_STATE, INTERRUPTABILITY_STATE_2UINT64(InterruptabilityState));
 	__vmx_vmwrite(VMREAD_GUESTSTATE_SMBASE, 0);
-	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_SYSENTER_CS, MSR_IA32_SYSENTER_CS);
+	__vmx_vmwrite(VMREAD_GUESTSTATE_IA32_SYSENTER_CS, __readmsr(MSR_IA32_SYSENTER_CS));
 	__vmx_vmwrite(VMREAD_GUESTSTATE_VMX_PREEMPTION_TIMER, 0); // disabled
-	__vmx_vmwrite(VMREAD_GUESTSTATE_FVMCS_LINK_POINTER, ~(uint64_t)1);
+	__vmx_vmwrite(VMREAD_GUESTSTATEF_VMCS_LINK_POINTER, ~(uint64_t)1);
 	__vmx_vmwrite(VMREAD_GUESTSTATE_ES_SELECTOR, SEGMENT_SELECTOR_2UINT64(ES.Selector));
 	__vmx_vmwrite(VMREAD_GUESTSTATE_CS_SELECTOR, SEGMENT_SELECTOR_2UINT64(CS.Selector));
 	__vmx_vmwrite(VMREAD_GUESTSTATE_SS_SELECTOR, SEGMENT_SELECTOR_2UINT64(SS.Selector));
@@ -108,6 +108,15 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMREAD_GUESTSTATE_LDTR_SELECTOR, 0);
 	__vmx_vmwrite(VMREAD_GUESTSTATE_TR_SELECTOR, SEGMENT_SELECTOR_2UINT64(TR.Selector));
 	__vmx_vmwrite(VMREAD_GUESTSTATE_INTERRUPT_STATUS, GUEST_INTERRUPT_STATUS_2UINT64(InterruptStatus));
+	__vmx_vmwrite(VMREAD_GUESTSTATE_UINV, 0); // i think this is a direct override of the user-interrupts notification vector
+	__vmx_vmwrite(VMREAD_GUESTSTATEF_IA32_DEBUGCTL, __readmsr(MSR_IA32_DEBUGCTL));
+	__vmx_vmwrite(VMREAD_GUESTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
+	__vmx_vmwrite(VMREAD_GUESTSTATEF_IA32_EFER, __readmsr(MSR_IA32_EFER));
+	__vmx_vmwrite(VMREAD_GUESTSTATEF_IA32_PERF_GLOBAL_CTRL, __readmsr(MSR_IA32_PERF_GLOBAL_CTRL));
+	__vmx_vmwrite(VMREAD_GUESTSTATEF_IA32_BNDCFGS, __readmsr(MSR_IA32_BNDCFGS));
+	__vmx_vmwrite(VMREAD_GUESTSTATEF_IA32_RTIT_CTL, __readmsr(MSR_IA32_RTIT_CTL));
+	__vmx_vmwrite(VMREAD_GUESTSTATEF_IA32_LBR_CTL, __readmsr(MSR_IA32_LBR_CTL));
+	__vmx_vmwrite(VMREAD_GUESTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();
