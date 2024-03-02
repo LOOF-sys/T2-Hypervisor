@@ -447,6 +447,7 @@ namespace Functions
 	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs)
 	{
 		PVOID RIP = nullptr;
+		uint32_t InstructionErrorField = 0;
 		EXIT_REASON ExitReason = {};
 
 		uint8_t ErrorCode = __vmx_vmread(VMX_EXITINFORMATION_EXIT_REASON, (size_t*)&ExitReason);
@@ -455,7 +456,10 @@ namespace Functions
 		ErrorCode = __vmx_vmread(VMX_GUESTSTATE_RIP, (size_t*)&RIP);
 		if (!ASM_SUCCESS(ErrorCode)) DbgPrintEx(0, 0, "(2) vmread failed %lu\n", ErrorCode);
 
-		DbgPrintEx(0, 0, "RIP: %p, Vmcs Revision Id: %lu, Vmcs Abort Reason: %lu\n", (PVOID)RIP, Vmcs->RevisionId, Vmcs->VmcsAbortIndicator);
+		ErrorCode = __vmx_vmread(VMX_EXITINFORMATION_INSTRUCTION_ERROR, (size_t*)&InstructionErrorField);
+		if (!ASM_SUCCESS(ErrorCode)) DbgPrintEx(0, 0, "(3) vmread failed %lu\n", ErrorCode);
+		 
+		DbgPrintEx(0, 0, "RIP: %p, Vmcs Revision Id: %lu, Instruction Error Code: %lu\n", (PVOID)RIP, Vmcs->RevisionId, InstructionErrorField);
 		DbgPrintEx(0, 0, "VM-Exit Reason: %lu, Vmcs Entry Failed: %lu\n", (ExitReason.BasicExitReason & 0xff), (ExitReason.VmEntryFailure & 1));
 	}
 	/* Vmx Functions End */

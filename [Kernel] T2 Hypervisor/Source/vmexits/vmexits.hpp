@@ -13,8 +13,7 @@ typedef enum VMCALL_OPERATIONS
 	VMCALL_CHANGE_PAGE_RWX
 };
 
-// vmcall namespace
-namespace vmc
+namespace vmexits
 {
-
+	void VmExitHandler();
 }

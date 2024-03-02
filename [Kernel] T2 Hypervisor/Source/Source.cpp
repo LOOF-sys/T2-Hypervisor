@@ -1,5 +1,6 @@
 #include "Source.hpp"
 #include "Functions/Functions.hpp"
+#include "vmexits/vmexits.hpp"
 using namespace Functions;
 HANDLE Thread = {};
 
@@ -118,6 +119,9 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_RTIT_CTL, __readmsr(MSR_IA32_RTIT_CTL));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_LBR_CTL, __readmsr(MSR_IA32_LBR_CTL));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
+
+	// host state
+	__vmx_vmwrite(VMX_HOSTSTATE_RIP, (size_t)vmexits::VmExitHandler);
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();
