@@ -42,6 +42,8 @@
 #define INTERRUPTABILITY_STATE_2UINT64(InterruptabilityState) (InterruptabilityState.BlockingByMovSS | InterruptabilityState.BlockingByNMI | InterruptabilityState.BlockingBySMI | InterruptabilityState.BlockingBySti | InterruptabilityState.EnclaveInterruption | InterruptabilityState.Reserved)
 #define SEGMENT_SELECTOR_2UINT64(SegSelector) (SegSelector.CPL | SegSelector.Selector | SegSelector.TableIndicator)
 #define GUEST_INTERRUPT_STATUS_2UINT64(GuestInterruptStatus) (GuestInterruptStatus.RequestingVirtualMemory | GuestInterruptStatus.ServiceingVirtualMemory)
+#define PIN_BASED_VM_EXECUTION_CONTROLS_2UINT64(PinBasedVMExecutionControls) (PinBasedVMExecutionControls.ActivateVMXPreEmptionTimer | PinBasedVMExecutionControls.ExternalInterruptHandling | PinBasedVMExecutionControls.NMIExiting | PinBasedVMExecutionControls.ProcessPostedInterrupts | PinBasedVMExecutionControls.Reserved1 | PinBasedVMExecutionControls.Reserved2 | PinBasedVMExecutionControls.Reserved3 | PinBasedVMExecutionControls.VirtualNMIs)
+#define PRIMARY_BASED_VM_EXECUTION_CONTROLS_2UINT64(PrimaryBasedVMExecutionControls) (PrimaryBasedVMExecutionControls.ActivateSecondaryControls | PrimaryBasedVMExecutionControls.ActivateTeritaryControls | PrimaryBasedVMExecutionControls.CR3LoadExiting | PrimaryBasedVMExecutionControls.CR3StoreExiting | PrimaryBasedVMExecutionControls.CR8LoadExiting | PrimaryBasedVMExecutionControls.CR8StoreExiting | PrimaryBasedVMExecutionControls.HLTExiting | PrimaryBasedVMExecutionControls.InterruptWindowExiting | PrimaryBasedVMExecutionControls.INVLPGExiting | PrimaryBasedVMExecutionControls.MonitorExiting | PrimaryBasedVMExecutionControls.MonitorTrapFlag | PrimaryBasedVMExecutionControls.MovDebugRegisterExiting | PrimaryBasedVMExecutionControls.MWAITExiting | PrimaryBasedVMExecutionControls.NMIWindowExiting | PrimaryBasedVMExecutionControls.PauseExiting | PrimaryBasedVMExecutionControls.RDPMCExiting | PrimaryBasedVMExecutionControls.RDTSCExiting | PrimaryBasedVMExecutionControls.Reserved1 | PrimaryBasedVMExecutionControls.Reserved2 | PrimaryBasedVMExecutionControls.Reserved3 | PrimaryBasedVMExecutionControls.Reserved4 | PrimaryBasedVMExecutionControls.Reserved5 | PrimaryBasedVMExecutionControls.Reserved6 | PrimaryBasedVMExecutionControls.UnconditionalIOExiting | PrimaryBasedVMExecutionControls.UseIOBitmaps | PrimaryBasedVMExecutionControls.UseMSRBitmaps | PrimaryBasedVMExecutionControls.UseTPRShadowing | PrimaryBasedVMExecutionControls.UseTSCOffsetting)
 
 /* vmx encodings */
 #define VMX_TYPE_FULLTYPE 0
@@ -175,7 +177,7 @@
 #define VMX_HOSTSTATE_TR_SELECTOR 0xC0C
 
 #define VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS 0x4000
-#define VMX_CONTROLS_PRIMARY_BASED_VM_EXECTION_CONTROLS 0x4002
+#define VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS 0x4002
 #define VMX_CONTROLS_EXCEPTION_BITMAP 0x4004
 #define VMX_CONTROLS_PAGE_FAULT_ERROR_CODE_MASK 0x4006
 #define VMX_CONTROLS_PAGE_FAULT_ERROR_CODE_MATCH 0x4008
@@ -289,6 +291,20 @@
 #define MSR_IA32_RTIT_CTL 0x570
 #define MSR_IA32_LBR_CTL 0x14CE
 #define MSR_IA32_PKRS 0x6E1
+// Pin Based Vm Execution Controls
+#define MSR_IA32_VMX_TRUE_PINBASED_CTLS 0x48D
+// Primary Processor Based Vm Execution Controls
+#define MSR_IA32_VMX_TRUE_PROCBASED_CTLS 0x48E
+// Secondary Processor Based Vm Execution Controls
+#define MSR_IA32_VMX_TRUE_PROCBASED_CTLS2 0x48B
+// Teritary Processor Based Vm Execution Controls
+#define MSR_IA32_VMX_TRUE_PROCBASED_CTLS3 0x492
+// Primary VM Exit Controls
+#define MSR_IA32_VMX_TRUE_EXIT_CTLS 0x48F
+// Secondary VM Exit Controls
+#define MSR_IA32_VMX_TRUE_EXIT_CTLS2 0x493
+// Vm Entry Controls
+#define MSR_IA32_VMX_TRUE_ENTRY_CTLS 0x490
 
 #if (TEST_MODE)
 #define DbgPrintEx DbgPrintEx

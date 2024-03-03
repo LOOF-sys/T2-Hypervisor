@@ -246,7 +246,6 @@ namespace Functions
 		return FieldBits.value();
 	}
 
-	// outdated (vmcs rejects direct writes)
 	void AutoSetupVMCSField(uint32_t MSRCode, uint32_t* Field)
 	{
 		uint64_t BitIndicators = __readmsr(MSRCode);

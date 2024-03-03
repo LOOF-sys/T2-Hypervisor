@@ -44,8 +44,11 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	GDT_SEGMENT_REGISTER TR = GetSegmentRegister(__readtr()); // LDTR not included because the LDT is not used
 
 	PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls = {};
+	PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExecutionControls = {};
 	INTERRUPTIBILITY_STATE InterruptabilityState = {};
 	GUEST_INTERRUPT_STATUS InterruptStatus = {};
+	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
 
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
@@ -55,6 +58,10 @@ uint64_t IpiVirtualize(uint64_t RSP)
 		__vmx_off();
 		return HV_FAILED_TO_SET_VMCS;
 	}
+
+	// Controls Fields
+	__vmx_vmwrite(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, PIN_BASED_VM_EXECUTION_CONTROLS_2UINT64(PinBasedVmExecutionControls));
+	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, PRIMARY_BASED_VM_EXECUTION_CONTROLS_2UINT64(PrimaryProcessorBasedVmExecutionControls));
 
 	// Guest State
 	__vmx_vmwrite(VMX_GUESTSTATE_CR0, __readcr0());
@@ -139,6 +146,13 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATE_GDTR_BASE, GDTR.BaseAddress);
 	__vmx_vmwrite(VMX_HOSTSTATE_IDTR_BASE, IDTR.BaseAddress);
 	__vmx_vmwrite(VMX_HOSTSTATE_IA32_SYSENTER_CS, __readmsr(MSR_IA32_SYSENTER_CS));
+	__vmx_vmwrite(VMX_HOSTSTATE_IA32_SYSENTER_ESP, __readmsr(MSR_IA32_SYSENTER_ESP));
+	__vmx_vmwrite(VMX_HOSTSTATE_IA32_SYSENTER_EIP, __readmsr(MSR_IA32_SYSENTER_EIP));
+	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PERF_GLOBAL_CTRL, __readmsr(MSR_IA32_PERF_GLOBAL_CTRL));
+	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
+	__vmx_vmwrite(VMX_HOSTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR, __readmsr(MSR_IA32_INTERRUPT_SSP_TABLE_ADDR));
+	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
+	__vmx_vmwrite(VMX_HOSTSTATE_SSP, 0);
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();
@@ -231,7 +245,7 @@ void MainFunction(PVOID Args)
 			ExitThread(0);
 			return;
 		}
-		VmxPointerTableEntry.RSP = HostStackPointer.AlignedVirtualAddr;
+		VmxPointerTableEntry.RSP = (PVOID)((uint64_t)HostStackPointer.AlignedVirtualAddr + 0x1FE0); // add 8192 - 32 so that it acts like the top of the stack + some padding
 		AddToVmxPointerTable(VmxPointerTableEntry);
 	}
 
