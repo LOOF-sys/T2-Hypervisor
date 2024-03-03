@@ -73,10 +73,13 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	}
 
 	// Controls Fields
-	__vmx_vmwrite(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, PIN_BASED_VM_EXECUTION_CONTROLS_2UINT64(PinBasedVmExecutionControls));
-	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, PRIMARY_BASED_VM_EXECUTION_CONTROLS_2UINT64(PrimaryProcessorBasedVmExecutionControls));
-	__vmx_vmwrite(VMX_CONTROLS_SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_2UINT64(SecondaryProcessorBasedVmExecutionControls));
-	__vmx_vmwrite(VMX_CONTROLSF_TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_2UINT64(TeritaryProcessorBasedVmExecutionControls));
+	__vmx_vmwrite(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PinBasedVmExecutionControls));
+	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryProcessorBasedVmExecutionControls));
+	__vmx_vmwrite(VMX_CONTROLS_SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&SecondaryProcessorBasedVmExecutionControls));
+	__vmx_vmwrite(VMX_CONTROLSF_TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&TeritaryProcessorBasedVmExecutionControls));
+	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_VM_EXIT_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryVmExitControls));
+	__vmx_vmwrite(VMX_CONTROLSF_SECONDARY_VM_EXIT_CONTROLS, ReferenceAsNewType<size_t>(&SecondaryVmExitControls));
+	__vmx_vmwrite(VMX_CONTROLS_VM_ENTRY_CONTROLS, ReferenceAsNewType<size_t>(&VmEntryControls));
 
 	// Guest State
 	__vmx_vmwrite(VMX_GUESTSTATE_CR0, __readcr0());
@@ -110,28 +113,28 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATE_TR_LIMIT, TR.SegmentLimit);
 	__vmx_vmwrite(VMX_GUESTSTATE_GDTR_LIMIT, GDTR.Limit);
 	__vmx_vmwrite(VMX_GUESTSTATE_IDTR_LIMIT, IDTR.Limit);
-	__vmx_vmwrite(VMX_GUESTSTATE_ES_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(ES.AccessRights));
-	__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(CS.AccessRights));
-	__vmx_vmwrite(VMX_GUESTSTATE_SS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(SS.AccessRights));
-	__vmx_vmwrite(VMX_GUESTSTATE_DS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(DS.AccessRights));
-	__vmx_vmwrite(VMX_GUESTSTATE_FS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(FS.AccessRights));
-	__vmx_vmwrite(VMX_GUESTSTATE_GS_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(GS.AccessRights));
+	__vmx_vmwrite(VMX_GUESTSTATE_ES_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&ES.AccessRights));
+	__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&CS.AccessRights));
+	__vmx_vmwrite(VMX_GUESTSTATE_SS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&SS.AccessRights));
+	__vmx_vmwrite(VMX_GUESTSTATE_DS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&DS.AccessRights));
+	__vmx_vmwrite(VMX_GUESTSTATE_FS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&FS.AccessRights));
+	__vmx_vmwrite(VMX_GUESTSTATE_GS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&GS.AccessRights));
 	__vmx_vmwrite(VMX_GUESTSTATE_LDTR_ACCESS_RIGHTS, 0); // not used
-	__vmx_vmwrite(VMX_GUESTSTATE_TR_ACCESS_RIGHTS, ACCESS_RIGHTS_2UINT64(TR.AccessRights));
-	__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPTIBILITY_STATE, INTERRUPTABILITY_STATE_2UINT64(InterruptabilityState));
+	__vmx_vmwrite(VMX_GUESTSTATE_TR_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&TR.AccessRights));
+	__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPTIBILITY_STATE, ReferenceAsNewType<size_t>(&InterruptabilityState));
 	__vmx_vmwrite(VMX_GUESTSTATE_SMBASE, 0);
 	__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_CS, __readmsr(MSR_IA32_SYSENTER_CS));
 	__vmx_vmwrite(VMX_GUESTSTATE_VMX_PREEMPTION_TIMER, 0); // disabled
 	__vmx_vmwrite(VMX_GUESTSTATEF_VMCS_LINK_POINTER, ~(uint64_t)1);
-	__vmx_vmwrite(VMX_GUESTSTATE_ES_SELECTOR, SEGMENT_SELECTOR_2UINT64(ES.Selector));
-	__vmx_vmwrite(VMX_GUESTSTATE_CS_SELECTOR, SEGMENT_SELECTOR_2UINT64(CS.Selector));
-	__vmx_vmwrite(VMX_GUESTSTATE_SS_SELECTOR, SEGMENT_SELECTOR_2UINT64(SS.Selector));
-	__vmx_vmwrite(VMX_GUESTSTATE_DS_SELECTOR, SEGMENT_SELECTOR_2UINT64(DS.Selector));
-	__vmx_vmwrite(VMX_GUESTSTATE_FS_SELECTOR, SEGMENT_SELECTOR_2UINT64(FS.Selector));
-	__vmx_vmwrite(VMX_GUESTSTATE_GS_SELECTOR, SEGMENT_SELECTOR_2UINT64(GS.Selector));
+	__vmx_vmwrite(VMX_GUESTSTATE_ES_SELECTOR, ReferenceAsNewType<size_t>(&ES.Selector));
+	__vmx_vmwrite(VMX_GUESTSTATE_CS_SELECTOR, ReferenceAsNewType<size_t>(&CS.Selector));
+	__vmx_vmwrite(VMX_GUESTSTATE_SS_SELECTOR, ReferenceAsNewType<size_t>(&SS.Selector));
+	__vmx_vmwrite(VMX_GUESTSTATE_DS_SELECTOR, ReferenceAsNewType<size_t>(&DS.Selector));
+	__vmx_vmwrite(VMX_GUESTSTATE_FS_SELECTOR, ReferenceAsNewType<size_t>(&FS.Selector));
+	__vmx_vmwrite(VMX_GUESTSTATE_GS_SELECTOR, ReferenceAsNewType<size_t>(&GS.Selector));
 	__vmx_vmwrite(VMX_GUESTSTATE_LDTR_SELECTOR, 0);
-	__vmx_vmwrite(VMX_GUESTSTATE_TR_SELECTOR, SEGMENT_SELECTOR_2UINT64(TR.Selector));
-	__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPT_STATUS, GUEST_INTERRUPT_STATUS_2UINT64(InterruptStatus));
+	__vmx_vmwrite(VMX_GUESTSTATE_TR_SELECTOR, ReferenceAsNewType<size_t>(&TR.Selector));
+	__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPT_STATUS, ReferenceAsNewType<size_t>(&InterruptStatus));
 	__vmx_vmwrite(VMX_GUESTSTATE_UINV, 0); // i think this is a direct override of the user-interrupts notification vector
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_DEBUGCTL, __readmsr(MSR_IA32_DEBUGCTL));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
@@ -148,13 +151,13 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATE_CR4, __readcr4());
 	__vmx_vmwrite(VMX_HOSTSTATE_RIP, (size_t)vmexits::VmExitHandler);
 	__vmx_vmwrite(VMX_HOSTSTATE_RSP, (size_t)VmxPointerTableEntry.RSP);
-	__vmx_vmwrite(VMX_HOSTSTATE_CS_SELECTOR, SEGMENT_SELECTOR_2UINT64(CS.Selector));
-	__vmx_vmwrite(VMX_HOSTSTATE_SS_SELECTOR, SEGMENT_SELECTOR_2UINT64(SS.Selector));
-	__vmx_vmwrite(VMX_HOSTSTATE_DS_SELECTOR, SEGMENT_SELECTOR_2UINT64(DS.Selector));
-	__vmx_vmwrite(VMX_HOSTSTATE_ES_SELECTOR, SEGMENT_SELECTOR_2UINT64(ES.Selector));
-	__vmx_vmwrite(VMX_HOSTSTATE_FS_SELECTOR, SEGMENT_SELECTOR_2UINT64(FS.Selector));
-	__vmx_vmwrite(VMX_HOSTSTATE_GS_SELECTOR, SEGMENT_SELECTOR_2UINT64(GS.Selector));
-	__vmx_vmwrite(VMX_HOSTSTATE_TR_SELECTOR, SEGMENT_SELECTOR_2UINT64(TR.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_CS_SELECTOR, ReferenceAsNewType<size_t>(&CS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_SS_SELECTOR, ReferenceAsNewType<size_t>(&SS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_DS_SELECTOR, ReferenceAsNewType<size_t>(&DS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_ES_SELECTOR, ReferenceAsNewType<size_t>(&ES.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_FS_SELECTOR, ReferenceAsNewType<size_t>(&FS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_GS_SELECTOR, ReferenceAsNewType<size_t>(&GS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_TR_SELECTOR, ReferenceAsNewType<size_t>(&TR.Selector));
 	__vmx_vmwrite(VMX_HOSTSTATE_FS_BASE, FS.BaseAddress);
 	__vmx_vmwrite(VMX_HOSTSTATE_GS_BASE, GS.BaseAddress);
 	__vmx_vmwrite(VMX_HOSTSTATE_TR_BASE, TR.BaseAddress);

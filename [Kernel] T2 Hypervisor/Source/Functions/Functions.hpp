@@ -73,4 +73,9 @@ namespace Functions
 	VMX_POINTER_TABLE_ENTRY GetVmxPointerTableEntry(uint32_t ApicId);
 	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs);
 	void AutoSetupVMCSField(uint32_t MSRCode, uint32_t* Field);
+	template <typename WantedType, typename TargetType>
+	__forceinline WantedType ReferenceAsNewType(TargetType PointerToData)
+	{
+		return *(WantedType*)(PointerToData);
+	}
 }
