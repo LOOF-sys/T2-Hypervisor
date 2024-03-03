@@ -121,7 +121,24 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
 
 	// host state
+	__vmx_vmwrite(VMX_HOSTSTATE_CR0, __readcr0());
+	__vmx_vmwrite(VMX_HOSTSTATE_CR3, __readcr3());
+	__vmx_vmwrite(VMX_HOSTSTATE_CR4, __readcr4());
 	__vmx_vmwrite(VMX_HOSTSTATE_RIP, (size_t)vmexits::VmExitHandler);
+	__vmx_vmwrite(VMX_HOSTSTATE_RSP, (size_t)VmxPointerTableEntry.RSP);
+	__vmx_vmwrite(VMX_HOSTSTATE_CS_SELECTOR, SEGMENT_SELECTOR_2UINT64(CS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_SS_SELECTOR, SEGMENT_SELECTOR_2UINT64(SS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_DS_SELECTOR, SEGMENT_SELECTOR_2UINT64(DS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_ES_SELECTOR, SEGMENT_SELECTOR_2UINT64(ES.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_FS_SELECTOR, SEGMENT_SELECTOR_2UINT64(FS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_GS_SELECTOR, SEGMENT_SELECTOR_2UINT64(GS.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_TR_SELECTOR, SEGMENT_SELECTOR_2UINT64(TR.Selector));
+	__vmx_vmwrite(VMX_HOSTSTATE_FS_BASE, FS.BaseAddress);
+	__vmx_vmwrite(VMX_HOSTSTATE_GS_BASE, GS.BaseAddress);
+	__vmx_vmwrite(VMX_HOSTSTATE_TR_BASE, TR.BaseAddress);
+	__vmx_vmwrite(VMX_HOSTSTATE_GDTR_BASE, GDTR.BaseAddress);
+	__vmx_vmwrite(VMX_HOSTSTATE_IDTR_BASE, IDTR.BaseAddress);
+	__vmx_vmwrite(VMX_HOSTSTATE_IA32_SYSENTER_CS, __readmsr(MSR_IA32_SYSENTER_CS));
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();
@@ -204,6 +221,17 @@ void MainFunction(PVOID Args)
 		VmxPointerTableEntry.VMXON = VmxOnDetailedMemory.AlignedVirtualAddr;
 		VmxPointerTableEntry.VMXONReference = VmxOnDetailedMemory.Reference.AlignedVirtualAddr;
 		VmxPointerTableEntry.ApicId = Entry.ApicId;
+
+		DETAILED_MEMORY HostStackPointer = AllocateAlignedMemory(NonPagedPool, 0x10000);
+		if (!HostStackPointer.VirtualAddress || !HostStackPointer.AlignedVirtualAddr)
+		{
+			DbgPrintEx(0, 0, "Failed to create Host Stack Pointer, aborting process\n");
+			DeallocateAllDriverMemory();
+			enable_interrupts();
+			ExitThread(0);
+			return;
+		}
+		VmxPointerTableEntry.RSP = HostStackPointer.AlignedVirtualAddr;
 		AddToVmxPointerTable(VmxPointerTableEntry);
 	}
 

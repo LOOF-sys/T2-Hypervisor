@@ -425,7 +425,7 @@ namespace Functions
 	/* Vmx Functions Begin */
 	bool SetupVmxPointerTable()
 	{
-		VmxPointerTable = (PVMX_POINTER_TABLE_ENTRY)AllocateAlignedMemory(NonPagedPool, 0x2000, 0x1000, { false, AT_VIRTUAL, 0x1000 }).AlignedVirtualAddr;
+		VmxPointerTable = (PVMX_POINTER_TABLE_ENTRY)AllocateAlignedMemory(NonPagedPool, 0x1000, 0x1000, { false, AT_VIRTUAL, 0x1000 }).AlignedVirtualAddr;
 		if (!VmxPointerTable) return false;
 		return true;
 	}
