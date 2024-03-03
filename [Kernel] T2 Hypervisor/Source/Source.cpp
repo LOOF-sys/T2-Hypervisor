@@ -43,12 +43,25 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	GDT_SEGMENT_REGISTER GS = GetSegmentRegister(__readgs());
 	GDT_SEGMENT_REGISTER TR = GetSegmentRegister(__readtr()); // LDTR not included because the LDT is not used
 
+	// all used structures in the vmcs
 	PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls = {};
 	PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExecutionControls = {};
+	SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS SecondaryProcessorBasedVmExecutionControls = {};
+	TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS TeritaryProcessorBasedVmExecutionControls = {};
+	PRIMARY_VM_EXIT_CONTROLS PrimaryVmExitControls = {};
+	SECONDARY_VM_EXIT_CONTROLS SecondaryVmExitControls = {};
+	VM_ENTRY_CONTROLS VmEntryControls = {};
 	INTERRUPTIBILITY_STATE InterruptabilityState = {};
 	GUEST_INTERRUPT_STATUS InterruptStatus = {};
+
+	// set all reserved bits of the controls fields
 	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
 	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PROCBASED_CTLS3, (uint32_t*)&TeritaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_EXIT_CTLS2, (uint32_t*)&SecondaryVmExitControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
@@ -62,6 +75,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	// Controls Fields
 	__vmx_vmwrite(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, PIN_BASED_VM_EXECUTION_CONTROLS_2UINT64(PinBasedVmExecutionControls));
 	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, PRIMARY_BASED_VM_EXECUTION_CONTROLS_2UINT64(PrimaryProcessorBasedVmExecutionControls));
+	__vmx_vmwrite(VMX_CONTROLS_SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_2UINT64(SecondaryProcessorBasedVmExecutionControls));
+	__vmx_vmwrite(VMX_CONTROLSF_TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_2UINT64(TeritaryProcessorBasedVmExecutionControls));
 
 	// Guest State
 	__vmx_vmwrite(VMX_GUESTSTATE_CR0, __readcr0());
