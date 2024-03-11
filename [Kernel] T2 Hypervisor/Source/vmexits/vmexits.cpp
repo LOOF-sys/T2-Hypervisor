@@ -7,6 +7,10 @@ namespace vmexits
 {
 	void VmExitHandler()
 	{
-
+		if (!ASM_SUCCESS(__vmx_vmresume()))
+		{
+			DbgPrintEx(0, 0, "vmresume failed\n");
+			return;
+		}
 	}
 }

@@ -54,14 +54,21 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	INTERRUPTIBILITY_STATE InterruptabilityState = {};
 	GUEST_INTERRUPT_STATUS InterruptStatus = {};
 
+	uint64_t VmxBasicBit55 = readvmxbasic();
+	VmxBasicBit55 = (VmxBasicBit55 & IA32_VMX_BASIC_BIT55) != 0;
+	DbgPrintEx(0, 0, "Bit 55: %llu\n", VmxBasicBit55);
+
 	// set all reserved bits of the controls fields
-	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_PROCBASED_CTLS3, (uint32_t*)&TeritaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_EXIT_CTLS2, (uint32_t*)&SecondaryVmExitControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_TRUE_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
+	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
+	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_PROCBASED_CTLS3, (uint32_t*)&TeritaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_EXIT_CTLS2, (uint32_t*)&SecondaryVmExitControls);
+	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
+
+	VmEntryControls.DeactivateDualMonitorTreatment = true;
+	VmEntryControls.ConcealVMXFromProcessorTrace = true;
 
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
@@ -171,6 +178,11 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR, __readmsr(MSR_IA32_INTERRUPT_SSP_TABLE_ADDR));
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
 	__vmx_vmwrite(VMX_HOSTSTATE_SSP, 0);
+
+	/* Attempted fixes for error code 7
+	* Checked cr4 and cr0 validity (passed)
+	* 
+	*/
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();

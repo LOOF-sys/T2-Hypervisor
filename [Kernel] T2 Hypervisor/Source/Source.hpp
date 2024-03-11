@@ -271,7 +271,11 @@
 #define VMX_EXITINFORMATION_EXIT_REASON 0x4402
 #define VMX_EXITINFORMATION_VM_EXIT_INTERRUPT_INFORMATION 0x4404
 
+/* And operations */
+#define IA32_VMX_BASIC_BIT55 0x80000000000000
+
 /* MSRS */
+#define MSR_IA32_VMX_BASIC 0x480
 #define MSR_IA32_SYSENTER_ESP 0x175
 #define MSR_IA32_SYSENTER_EIP 0x176
 #define MSR_IA32_S_CET 0x6A2
@@ -287,18 +291,22 @@
 #define MSR_IA32_PKRS 0x6E1
 // Pin Based Vm Execution Controls
 #define MSR_IA32_VMX_TRUE_PINBASED_CTLS 0x48D
+#define MSR_IA32_VMX_PINBASED_CTLS 0x481
 // Primary Processor Based Vm Execution Controls
 #define MSR_IA32_VMX_TRUE_PROCBASED_CTLS 0x48E
+#define MSR_IA32_VMX_PROCBASED_CTLS 0x482
 // Secondary Processor Based Vm Execution Controls
-#define MSR_IA32_VMX_TRUE_PROCBASED_CTLS2 0x48B
+#define MSR_IA32_VMX_PROCBASED_CTLS2 0x48B
 // Teritary Processor Based Vm Execution Controls
-#define MSR_IA32_VMX_TRUE_PROCBASED_CTLS3 0x492
+#define MSR_IA32_VMX_PROCBASED_CTLS3 0x492
 // Primary VM Exit Controls
 #define MSR_IA32_VMX_TRUE_EXIT_CTLS 0x48F
+#define MSR_IA32_VMX_EXIT_CTLS 0x483
 // Secondary VM Exit Controls
-#define MSR_IA32_VMX_TRUE_EXIT_CTLS2 0x493
+#define MSR_IA32_VMX_EXIT_CTLS2 0x493
 // Vm Entry Controls
 #define MSR_IA32_VMX_TRUE_ENTRY_CTLS 0x490
+#define MSR_IA32_VMX_ENTRY_CTLS 0x484
 
 #if (TEST_MODE)
 #define DbgPrintEx DbgPrintEx
