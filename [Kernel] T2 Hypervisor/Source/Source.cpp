@@ -56,7 +56,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 
 	uint64_t VmxBasicBit55 = readvmxbasic();
 	VmxBasicBit55 = (VmxBasicBit55 & IA32_VMX_BASIC_BIT55) != 0;
-	DbgPrintEx(0, 0, "Bit 55: %llu\n", VmxBasicBit55);
 
 	// set all reserved bits of the controls fields
 	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
@@ -181,7 +180,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 
 	/* Attempted fixes for error code 7
 	* Checked cr4 and cr0 validity (passed)
-	* 
+	* Checked reserved bits automation (passed)
+	* Checked bit 55 of IA32_VMX_BASIC (passed)
 	*/
 
 	// if we pass this then hypervisor failed
