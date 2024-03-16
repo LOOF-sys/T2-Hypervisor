@@ -60,7 +60,6 @@ namespace Functions
 	PVOID ToNonCanonicalVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 	bool InitalizeApicIdTable();
 	void AddToApicIdTable(uint32_t ApicId);
-	bool GetValueFromApicIdTable(uint32_t ApicId);
 	uint64_t GetApicIdTableSize();
 	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector);
 	GDT_SEGMENT_REGISTER GetSegmentRegister(SEGMENT_SELECTOR Selector);
@@ -72,7 +71,8 @@ namespace Functions
 	void AddToVmxPointerTable(VMX_POINTER_TABLE_ENTRY Entry);
 	VMX_POINTER_TABLE_ENTRY GetVmxPointerTableEntry(uint32_t ApicId);
 	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs);
-	void AutoSetupVMCSField(uint32_t MSRCode, uint32_t* Field);
+	void AutoSetupVMCSField32(uint32_t MSRCode, uint32_t* Field);
+	void AutoSetupVMCSField64(uint32_t MSRCode, uint64_t* Field);
 	template <typename WantedType, typename TargetType>
 	__forceinline WantedType ReferenceAsNewType(TargetType PointerToData)
 	{

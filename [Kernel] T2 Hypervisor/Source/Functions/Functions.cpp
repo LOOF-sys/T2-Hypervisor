@@ -231,11 +231,17 @@ namespace Functions
 		return (PVOID)MmGetPhysicalAddress(VirtualAddress).QuadPart;
 	}
 
-	uint64_t AutoSetReservedBits2(uint32_t Fields, uint32_t Lower, uint32_t Upper)
+	uint32_t AutoSetReservedBits32(uint32_t Fields, uint32_t Lower, uint32_t Upper)
 	{
 		return (Fields & Upper) | Lower;
 	}
 
+	uint64_t AutoSetReservedBits64(uint32_t Fields, uint64_t MSR)
+	{
+		return Fields | MSR;
+	}
+
+	/* old method that doesnt work anymore
 	uint64_t AutoSetReservedBits(uint32_t Fields, uint32_t Lower, uint32_t Upper)
 	{
 		BitSpecificInt32 FieldBits = Fields;
@@ -250,13 +256,20 @@ namespace Functions
 		}
 		return FieldBits.value();
 	}
+	*/
 
-	void AutoSetupVMCSField(uint32_t MSRCode, uint32_t* Field)
+	void AutoSetupVMCSField64(uint32_t MSRCode, uint64_t* Field)
+	{
+		uint32_t ReturnValue = AutoSetReservedBits64(0, __readmsr(MSRCode));
+		memcpy(Field, &ReturnValue, sizeof(ReturnValue));
+	}
+
+	void AutoSetupVMCSField32(uint32_t MSRCode, uint32_t* Field)
 	{
 		uint64_t BitIndicators = __readmsr(MSRCode);
 		uint32_t Upper = UPPER_QWORD(BitIndicators);
 		uint32_t Lower = LOWER_QWORD(BitIndicators);
-		uint32_t ReturnValue = AutoSetReservedBits2(0, Lower, Upper);
+		uint32_t ReturnValue = AutoSetReservedBits32(0, Lower, Upper);
 		memcpy(Field, &ReturnValue, sizeof(ReturnValue));
 	}
 

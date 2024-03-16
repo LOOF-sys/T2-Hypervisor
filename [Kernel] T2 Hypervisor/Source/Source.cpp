@@ -54,20 +54,68 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	INTERRUPTIBILITY_STATE InterruptabilityState = {};
 	GUEST_INTERRUPT_STATUS InterruptStatus = {};
 
+	PinBasedVmExecutionControls.ActivateVMXPreEmptionTimer = true;
+
 	uint64_t VmxBasicBit55 = readvmxbasic();
 	VmxBasicBit55 = (VmxBasicBit55 & IA32_VMX_BASIC_BIT55) != 0;
 
 	// set all reserved bits of the controls fields
-	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
-	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_PROCBASED_CTLS3, (uint32_t*)&TeritaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_EXIT_CTLS2, (uint32_t*)&SecondaryVmExitControls);
-	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
+	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
+	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField32(MSR_IA32_VMX_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField32(MSR_IA32_VMX_PROCBASED_CTLS3, (uint32_t*)&TeritaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
+	AutoSetupVMCSField64(MSR_IA32_VMX_EXIT_CTLS2, (uint64_t*)&SecondaryVmExitControls);
+	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
+	// all control fields set here
+	PinBasedVmExecutionControls.ActivateVMXPreEmptionTimer = false; // no interval exiting
+	PinBasedVmExecutionControls.ExternalInterruptHandling = true; // intercept interrupts that normally go to IDT
+	PinBasedVmExecutionControls.NMIExiting = true; // vmexit on NMI (obvious in the name)
+	PinBasedVmExecutionControls.ProcessPostedInterrupts = true;
+	PinBasedVmExecutionControls.VirtualNMIs = true;
+
+	// all primary control fields set here
+	PrimaryProcessorBasedVmExecutionControls.ActivateSecondaryControls = true;
+	PrimaryProcessorBasedVmExecutionControls.ActivateTeritaryControls = true;
+	PrimaryProcessorBasedVmExecutionControls.PauseExiting = true;
+
+	// all secondary control fields set here
+	SecondaryProcessorBasedVmExecutionControls.ConcealVMXFromProcessorTrace = true;
+
+	// all teritary control fields set here
+	TeritaryProcessorBasedVmExecutionControls.EnableHLAT = false;
+
+	// vm entry controls all set here
 	VmEntryControls.DeactivateDualMonitorTreatment = true;
 	VmEntryControls.ConcealVMXFromProcessorTrace = true;
+	VmEntryControls.Load_CET_State = true;
+	VmEntryControls.LoadDebugControls = true;
+	VmEntryControls.Load_Guest_IA32_LBR_CTL = true;
+	VmEntryControls.Load_IA32_EFER = true;
+	VmEntryControls.Load_IA32_BNDCFGS = true;
+	VmEntryControls.EntryToSMM = false; // not launching into SMM
+	VmEntryControls.Load_UINV = true;
+	VmEntryControls.Load_IA32_PAT = true;
+	VmEntryControls.Load_PKRS = true;
+	VmEntryControls.Load_RTIT_CTL = true;
+
+	// vm exit controls set here
+	PrimaryVmExitControls.ActivateSecondaryControls = true;
+	PrimaryVmExitControls.AcknowledgeInterruptOnExit = true;
+	PrimaryVmExitControls.ConcealVMXFromProcessorTrace = true;
+	PrimaryVmExitControls.HostAddressSpaceSize = true; // x64 = 1, not setup
+	PrimaryVmExitControls.Load_CET_State = true; // setup
+	PrimaryVmExitControls.Load_IA32_EFER = true; // setup
+	PrimaryVmExitControls.Load_IA32_PAT = true; // setup
+	PrimaryVmExitControls.Load_IA32_PERF_GLOBAL_CTRL = true; // setup
+	PrimaryVmExitControls.Load_PKRS = true; // setup
+	PrimaryVmExitControls.SaveDebugControls = true; // setup
+	PrimaryVmExitControls.SaveVMXpreemptionTimerValue = false;
+	PrimaryVmExitControls.Save_IA32_EFER = true; // setup
+	PrimaryVmExitControls.Save_IA32_PAT = true; // setup
+	PrimaryVmExitControls.Save_IA32_PERF_GLOBAL_CTL = true; // setup
+
 
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
@@ -177,6 +225,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR, __readmsr(MSR_IA32_INTERRUPT_SSP_TABLE_ADDR));
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
 	__vmx_vmwrite(VMX_HOSTSTATE_SSP, 0);
+
+	// heres how to fix error code 7, create the entire hypervisor before you run anymore tests
 
 	/* Attempted fixes for error code 7
 	* Checked cr4 and cr0 validity (passed)
@@ -294,7 +344,7 @@ void MainFunction(PVOID Args)
 	return;
 }
 
-void DriverUnload(PDRIVER_OBJECT DriverObject) {DbgPrintEx(0, 0, "Driver unloaded\n");}
+void DriverUnload(PDRIVER_OBJECT DriverObject) { DbgPrintEx(0, 0, "Driver unloaded\n"); }
 // first 2 parameters will be ignored as this driver is going to be manual mapped
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
