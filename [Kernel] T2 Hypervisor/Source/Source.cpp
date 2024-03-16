@@ -11,6 +11,19 @@ uint64_t IpiSetupVmx()
 	return 0;
 }
 
+unsigned char __dbg_vmwrite(size_t Field, size_t FieldValue)
+{
+	if (__vmx_vmwrite(Field, FieldValue))
+	{
+		size_t Error = 0;
+		__vmx_vmread(VMX_EXITINFORMATION_INSTRUCTION_ERROR, &Error);
+		DbgPrintEx(0, 0, "Error: %llu, Field: 0x%08x\n", Error, Field);
+	}
+	return 0;
+}
+
+#define __vmx_vmwrite(Field, FieldValue) __dbg_vmwrite(Field, FieldValue)
+
 // use all allocated pages and enter vmx
 uint64_t IpiVirtualize(uint64_t RSP)
 {
@@ -19,7 +32,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	int Code = enable_vmx(VmxPointerTableEntry.VMXONReference);
 	if (!ASM_SUCCESS(Code))
 	{
-		DbgPrintEx(0, 0, "Vmx could not be enabled with error code: %llu\n", Code);
+		DbgPrintEx(0, 0, "Vmx could not be enabled with error code: %i\n", Code);
 		return HV_VMX_COULDNT_BE_ENABLED;
 	}
 
@@ -47,9 +60,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls = {};
 	PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExecutionControls = {};
 	SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS SecondaryProcessorBasedVmExecutionControls = {};
-	TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS TeritaryProcessorBasedVmExecutionControls = {};
 	PRIMARY_VM_EXIT_CONTROLS PrimaryVmExitControls = {};
-	SECONDARY_VM_EXIT_CONTROLS SecondaryVmExitControls = {};
 	VM_ENTRY_CONTROLS VmEntryControls = {};
 	INTERRUPTIBILITY_STATE InterruptabilityState = {};
 	GUEST_INTERRUPT_STATUS InterruptStatus = {};
@@ -63,9 +74,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
 	AutoSetupVMCSField32(MSR_IA32_VMX_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField32(MSR_IA32_VMX_PROCBASED_CTLS3, (uint32_t*)&TeritaryProcessorBasedVmExecutionControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
-	AutoSetupVMCSField64(MSR_IA32_VMX_EXIT_CTLS2, (uint64_t*)&SecondaryVmExitControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
 	// all control fields set here
@@ -82,9 +91,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 
 	// all secondary control fields set here
 	SecondaryProcessorBasedVmExecutionControls.ConcealVMXFromProcessorTrace = true;
-
-	// all teritary control fields set here
-	TeritaryProcessorBasedVmExecutionControls.EnableHLAT = false;
 
 	// vm entry controls all set here
 	VmEntryControls.DeactivateDualMonitorTreatment = true;
@@ -116,7 +122,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	PrimaryVmExitControls.Save_IA32_PAT = true; // setup
 	PrimaryVmExitControls.Save_IA32_PERF_GLOBAL_CTL = true; // setup
 
-
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
 	if (!ASM_SUCCESS(VmcsCode))
@@ -130,9 +135,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PinBasedVmExecutionControls));
 	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryProcessorBasedVmExecutionControls));
 	__vmx_vmwrite(VMX_CONTROLS_SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&SecondaryProcessorBasedVmExecutionControls));
-	__vmx_vmwrite(VMX_CONTROLSF_TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&TeritaryProcessorBasedVmExecutionControls));
 	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_VM_EXIT_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryVmExitControls));
-	__vmx_vmwrite(VMX_CONTROLSF_SECONDARY_VM_EXIT_CONTROLS, ReferenceAsNewType<size_t>(&SecondaryVmExitControls));
 	__vmx_vmwrite(VMX_CONTROLS_VM_ENTRY_CONTROLS, ReferenceAsNewType<size_t>(&VmEntryControls));
 
 	// Guest State
@@ -189,7 +192,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATE_LDTR_SELECTOR, 0);
 	__vmx_vmwrite(VMX_GUESTSTATE_TR_SELECTOR, ReferenceAsNewType<size_t>(&TR.Selector));
 	__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPT_STATUS, ReferenceAsNewType<size_t>(&InterruptStatus));
-	__vmx_vmwrite(VMX_GUESTSTATE_UINV, 0); // i think this is a direct override of the user-interrupts notification vector
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_DEBUGCTL, __readmsr(MSR_IA32_DEBUGCTL));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_EFER, __readmsr(MSR_IA32_EFER));
@@ -225,14 +227,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR, __readmsr(MSR_IA32_INTERRUPT_SSP_TABLE_ADDR));
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
 	__vmx_vmwrite(VMX_HOSTSTATE_SSP, 0);
-
-	// heres how to fix error code 7, create the entire hypervisor before you run anymore tests
-
-	/* Attempted fixes for error code 7
-	* Checked cr4 and cr0 validity (passed)
-	* Checked reserved bits automation (passed)
-	* Checked bit 55 of IA32_VMX_BASIC (passed)
-	*/
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();

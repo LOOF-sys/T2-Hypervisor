@@ -38,6 +38,7 @@
 #define InitalizeVmOperandEncodingField(Field, accessType, index, fieldType, fieldWidth) Field.AccessType = accessType; Field.Index = index; Field.FieldType = fieldType; Field.FieldWidth = fieldWidth
 #define USING_STDCOUT std::ostream std_cout; std::nl_specifier std_endl
 #define APIC_ID_TABLE_SIZE 0xff
+#define cvmwfailed(result) if (result != 0)
 
 /* vmx encodings */
 #define VMX_TYPE_FULLTYPE 0
