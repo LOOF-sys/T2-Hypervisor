@@ -22,7 +22,7 @@ unsigned char __dbg_vmwrite(size_t Field, size_t FieldValue)
 	return 0;
 }
 
-#define __vmx_vmwrite(Field, FieldValue) __dbg_vmwrite(Field, FieldValue)
+//#define __vmx_vmwrite(Field, FieldValue) __dbg_vmwrite(Field, FieldValue)
 
 // use all allocated pages and enter vmx
 uint64_t IpiVirtualize(uint64_t RSP)
@@ -65,8 +65,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	INTERRUPTIBILITY_STATE InterruptabilityState = {};
 	GUEST_INTERRUPT_STATUS InterruptStatus = {};
 
-	PinBasedVmExecutionControls.ActivateVMXPreEmptionTimer = true;
-
 	uint64_t VmxBasicBit55 = readvmxbasic();
 	VmxBasicBit55 = (VmxBasicBit55 & IA32_VMX_BASIC_BIT55) != 0;
 
@@ -77,6 +75,9 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
+	DbgPrintEx(0, 0, "Check: %lu\n", VmEntryControls);
+
+	/*
 	// all control fields set here
 	PinBasedVmExecutionControls.ActivateVMXPreEmptionTimer = false; // no interval exiting
 	PinBasedVmExecutionControls.ExternalInterruptHandling = true; // intercept interrupts that normally go to IDT
@@ -86,7 +87,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 
 	// all primary control fields set here
 	PrimaryProcessorBasedVmExecutionControls.ActivateSecondaryControls = true;
-	PrimaryProcessorBasedVmExecutionControls.ActivateTeritaryControls = true;
 	PrimaryProcessorBasedVmExecutionControls.PauseExiting = true;
 
 	// all secondary control fields set here
@@ -95,19 +95,14 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	// vm entry controls all set here
 	VmEntryControls.DeactivateDualMonitorTreatment = true;
 	VmEntryControls.ConcealVMXFromProcessorTrace = true;
-	VmEntryControls.Load_CET_State = true;
 	VmEntryControls.LoadDebugControls = true;
-	VmEntryControls.Load_Guest_IA32_LBR_CTL = true;
 	VmEntryControls.Load_IA32_EFER = true;
 	VmEntryControls.Load_IA32_BNDCFGS = true;
 	VmEntryControls.EntryToSMM = false; // not launching into SMM
-	VmEntryControls.Load_UINV = true;
 	VmEntryControls.Load_IA32_PAT = true;
-	VmEntryControls.Load_PKRS = true;
 	VmEntryControls.Load_RTIT_CTL = true;
 
 	// vm exit controls set here
-	PrimaryVmExitControls.ActivateSecondaryControls = true;
 	PrimaryVmExitControls.AcknowledgeInterruptOnExit = true;
 	PrimaryVmExitControls.ConcealVMXFromProcessorTrace = true;
 	PrimaryVmExitControls.HostAddressSpaceSize = true; // x64 = 1, not setup
@@ -121,6 +116,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	PrimaryVmExitControls.Save_IA32_EFER = true; // setup
 	PrimaryVmExitControls.Save_IA32_PAT = true; // setup
 	PrimaryVmExitControls.Save_IA32_PERF_GLOBAL_CTL = true; // setup
+	*/
 
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
@@ -158,8 +154,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_ESP, __readmsr(MSR_IA32_SYSENTER_ESP));
 	__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_EIP, __readmsr(MSR_IA32_SYSENTER_EIP));
 	__vmx_vmwrite(VMX_GUESTSTATE_IA32_S_CET, MSR_IA32_S_CET);
-	__vmx_vmwrite(VMX_GUESTSTATE_SSP, 0); // disabled
-	__vmx_vmwrite(VMX_GUESTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR, __readmsr(MSR_IA32_INTERRUPT_SSP_TABLE_ADDR));
 	__vmx_vmwrite(VMX_GUESTSTATE_ES_LIMIT, ES.SegmentLimit);
 	__vmx_vmwrite(VMX_GUESTSTATE_CS_LIMIT, CS.SegmentLimit);
 	__vmx_vmwrite(VMX_GUESTSTATE_SS_LIMIT, SS.SegmentLimit);
@@ -195,11 +189,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_DEBUGCTL, __readmsr(MSR_IA32_DEBUGCTL));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_EFER, __readmsr(MSR_IA32_EFER));
-	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PERF_GLOBAL_CTRL, __readmsr(MSR_IA32_PERF_GLOBAL_CTRL));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_BNDCFGS, __readmsr(MSR_IA32_BNDCFGS));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_RTIT_CTL, __readmsr(MSR_IA32_RTIT_CTL));
-	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_LBR_CTL, __readmsr(MSR_IA32_LBR_CTL));
-	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
 
 	// host state
 	__vmx_vmwrite(VMX_HOSTSTATE_CR0, __readcr0());
@@ -222,11 +213,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATE_IA32_SYSENTER_CS, __readmsr(MSR_IA32_SYSENTER_CS));
 	__vmx_vmwrite(VMX_HOSTSTATE_IA32_SYSENTER_ESP, __readmsr(MSR_IA32_SYSENTER_ESP));
 	__vmx_vmwrite(VMX_HOSTSTATE_IA32_SYSENTER_EIP, __readmsr(MSR_IA32_SYSENTER_EIP));
-	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PERF_GLOBAL_CTRL, __readmsr(MSR_IA32_PERF_GLOBAL_CTRL));
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
-	__vmx_vmwrite(VMX_HOSTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR, __readmsr(MSR_IA32_INTERRUPT_SSP_TABLE_ADDR));
-	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
-	__vmx_vmwrite(VMX_HOSTSTATE_SSP, 0);
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();
@@ -343,7 +330,6 @@ void DriverUnload(PDRIVER_OBJECT DriverObject) { DbgPrintEx(0, 0, "Driver unload
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
 	if (DriverObject) DriverObject->DriverUnload = DriverUnload;
-
 	NTSTATUS Code = 0;
 	if (!NT_SUCCESS(Code = CreateThread(&Thread, MainFunction, NULL)))
 	{

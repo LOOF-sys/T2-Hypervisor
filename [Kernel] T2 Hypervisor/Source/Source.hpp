@@ -38,7 +38,10 @@
 #define InitalizeVmOperandEncodingField(Field, accessType, index, fieldType, fieldWidth) Field.AccessType = accessType; Field.Index = index; Field.FieldType = fieldType; Field.FieldWidth = fieldWidth
 #define USING_STDCOUT std::ostream std_cout; std::nl_specifier std_endl
 #define APIC_ID_TABLE_SIZE 0xff
-#define cvmwfailed(result) if (result != 0)
+
+// processor type
+#define __INTEL_14TH_GENERATION__ 0
+#define __INTEL_PERFOMANCE_MONITORING_VERSION__ 1
 
 /* vmx encodings */
 #define VMX_TYPE_FULLTYPE 0
@@ -120,8 +123,10 @@
 #define VMX_GUESTSTATEH_IA32_PAT 0x2805
 #define VMX_GUESTSTATEF_IA32_EFER 0x2806
 #define VMX_GUESTSTATEH_IA32_EFER 0x2807
+#if (__INTEL_PERFOMANCE_MONITORING_VERSION__ >= 2)
 #define VMX_GUESTSTATEF_IA32_PERF_GLOBAL_CTRL 0x2808
 #define VMX_GUESTSTATEH_IA32_PERF_GLOBAL_CTRL 0x2809
+#endif
 #define VMX_GUESTSTATEF_PDPTE0 0x280A
 #define VMX_GUESTSTATEH_PDPTE0 0x280B
 #define VMX_GUESTSTATEF_PDPTE1 0x280C
@@ -134,10 +139,12 @@
 #define VMX_GUESTSTATEH_IA32_BNDCFGS 0x2813
 #define VMX_GUESTSTATEF_IA32_RTIT_CTL 0x2814
 #define VMX_GUESTSTATEH_IA32_RTIT_CTL 0x2815
+#if (__INTEL_14TH_GENERATION__)
 #define VMX_GUESTSTATEF_IA32_LBR_CTL 0x2816
 #define VMX_GUESTSTATEH_IA32_LBR_CTL 0x2817
 #define VMX_GUESTSTATEF_IA32_PKRS 0x2818
 #define VMX_GUESTSTATEH_IA32_PKRS 0x2819
+#endif
 
 #define VMX_HOSTSTATE_CR0 0x6C00
 #define VMX_HOSTSTATE_CR3 0x6C02
@@ -151,9 +158,11 @@
 #define VMX_HOSTSTATE_IA32_SYSENTER_EIP 0x6C12
 #define VMX_HOSTSTATE_RSP 0x6C14
 #define VMX_HOSTSTATE_RIP 0x6C16
+#if (__INTEL_14TH_GENERATION__)
 #define VMX_HOSTSTATE_IA32_S_CET 0x6C18
 #define VMX_HOSTSTATE_SSP 0x6C1A
 #define VMX_HOSTSTATE_IA32_INTERRUPT_SSP_TABLE_ADDR 0x6C1C
+#endif
 #define VMX_HOSTSTATE_IA32_SYSENTER_CS 0x4C00
 #define VMX_HOSTSTATEF_IA32_PAT 0x2C00
 #define VMX_HOSTSTATEH_IA32_PAT 0x2C01
@@ -161,8 +170,10 @@
 #define VMX_HOSTSTATEH_IA32_EFER 0x2C03
 #define VMX_HOSTSTATEF_IA32_PERF_GLOBAL_CTRL 0x2C04
 #define VMX_HOSTSTATEH_IA32_PERF_GLOBAL_CTRL 0x2C05
+#if (__INTEL_14TH_GENERATION__)
 #define VMX_HOSTSTATEF_IA32_PKRS 0x2C06
 #define VMX_HOSTSTATEH_IA32_PKRS 0x2C07
+#endif
 #define VMX_HOSTSTATE_ES_SELECTOR 0xC00
 #define VMX_HOSTSTATE_CS_SELECTOR 0xC02
 #define VMX_HOSTSTATE_SS_SELECTOR 0xC04
@@ -249,6 +260,10 @@
 #define VMX_CONTROLSH_SUB_PAGE_PERMISSION_POINTER_TABLE 0x2031
 #define VMX_CONTROLSF_TSC_MULTIPLIER 0x2032
 #define VMX_CONTROLSH_TSC_MULTIPLIER 0x2033
+#define VMX_CONTROLS_VIRTUAL_PROCESSOR_IDENTIFIER 0
+#define VMX_CONTROLS_POSTED_INTERRUPT_NOTIFICATION_VECTOR 0x2
+#define VMX_CONTROLS_EPTP_INDEX 0x4
+#if (__INTEL_14TH_GENERATION__)
 #define VMX_CONTROLSF_TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS 0x2034
 #define VMX_CONTROLSH_TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS 0x2035
 #define VMX_CONTROLSF_ENCLV_EXITING_BITMAP 0x2036
@@ -267,6 +282,7 @@
 #define VMX_CONTROLSH_HYPERVISOR_PID_POINTER_TABLE_ADDRESS 0x2043
 #define VMX_CONTROLSF_SECONDARY_VM_EXIT_CONTROLS 0x2044
 #define VMX_CONTROLSH_SECONDARY_VM_EXIT_CONTROLS 0x2045
+#endif
 
 #define VMX_EXITINFORMATION_INSTRUCTION_ERROR 0x4400
 #define VMX_EXITINFORMATION_EXIT_REASON 0x4402
@@ -285,7 +301,9 @@
 #define MSR_IA32_DEBUGCTL 0x1D9
 #define MSR_IA32_PAT 0x277
 #define MSR_IA32_EFER 0xC0000080
+#if (__INTEL_PERFOMANCE_MONITORING_VERSION__ >= 2)
 #define MSR_IA32_PERF_GLOBAL_CTRL 0x38F
+#endif
 #define MSR_IA32_BNDCFGS 0xD90
 #define MSR_IA32_RTIT_CTL 0x570
 #define MSR_IA32_LBR_CTL 0x14CE
@@ -1083,7 +1101,11 @@ typedef struct PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 	uint32_t Reserved4 : 2;
 	uint32_t CR3LoadExiting : 1;
 	uint32_t CR3StoreExiting : 1;
+#if (__INTEL_14TH_GENERATION__)
 	uint32_t ActivateTeritaryControls : 1;
+#else
+	uint32_t Reserved7 : 1;
+#endif
 	uint32_t Reserved5 : 1;
 	uint32_t CR8LoadExiting : 1;
 	uint32_t CR8StoreExiting : 1;
@@ -1134,6 +1156,7 @@ typedef struct SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 	uint32_t Reserved : 3;
 };
 
+#if (__INTEL_14TH_GENERATION__)
 typedef struct TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 {
 	uint32_t LoadIWKeyExiting : 1;
@@ -1143,6 +1166,7 @@ typedef struct TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 	uint32_t IPITranslation : 1;
 	uint32_t Reserved : 27;
 };
+#endif
 
 typedef struct EXCEPTION_BITMAP
 {
@@ -1275,7 +1299,11 @@ typedef struct PRIMARY_VM_EXIT_CONTROLS
 	uint32_t Load_CET_State : 1;
 	uint32_t Load_PKRS : 1;
 	uint32_t Save_IA32_PERF_GLOBAL_CTL : 1;
+#if (__INTEL_14TH_GENERATION__)
 	uint32_t ActivateSecondaryControls : 1;
+#else
+	uint32_t Reserved6 : 1;
+#endif
 };
 
 typedef struct SECONDARY_VM_EXIT_CONTROLS
@@ -1304,11 +1332,15 @@ typedef struct VM_ENTRY_CONTROLS
 	uint32_t Load_IA32_BNDCFGS : 1;
 	uint32_t ConcealVMXFromProcessorTrace : 1;
 	uint32_t Load_RTIT_CTL : 1;
+#if (__INTEL_14TH_GENERATION__)
 	uint32_t Load_UINV : 1;
 	uint32_t Load_CET_State : 1;
 	uint32_t Load_Guest_IA32_LBR_CTL : 1;
 	uint32_t Load_PKRS : 1;
 	uint32_t Reserved4 : 10;
+#else
+	uint32_t Reserved4 : 14;
+#endif
 };
 
 typedef struct VM_ENTRY_INTERRUPTION_INFORMATION_FIELD
@@ -1385,11 +1417,13 @@ typedef struct GUEST_STATE_AREA
 	uint64_t IA32_EFER;
 	uint64_t IA32_BNDCFGS;
 	uint64_t IA32_RTIT_CTL;
+#if (__INTEL_14TH_GENERATION__)
 	uint64_t IA32_LBR_CTL;
 	uint64_t IA32_S_CET;
 	uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
 	uint64_t IA32_PKRS;
 	uint64_t SSP; // shadow stack pointer (1 setting of PKRS)
+#endif
 	uint32_t SMBASE; // base of SMRAM image
 	uint32_t ActivityState;
 	INTERRUPTIBILITY_STATE InterruptibilityState;
@@ -1429,10 +1463,12 @@ typedef struct HOST_STATE_AREA
 	uint64_t IA32_PERF_GLOBAL_CTRL;
 	uint64_t IA32_PAT;
 	uint64_t IA32_EFER;
+#if (__INTEL_14TH_GENERATION__)
 	uint64_t IA32_S_CET;
 	uint64_t IA32_INTERRUPT_SSP_TABLE_ADDR;
 	uint64_t IA32_PKRS;
 	uint64_t SSP; // shadow stack pointer
+#endif
 }* PHOST_STATE_AREA;
 
 typedef struct VM_CONTROL_STRUCTURE
@@ -1447,7 +1483,9 @@ typedef struct VM_CONTROL_STRUCTURE
 		PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls;
 		PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExecutionControls;
 		SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS SecondaryProcessorBasedVmExecutionControls;
+#if (__INTEL_14TH_GENERATION__)
 		TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS TeritaryProcessorBasedVmExecutionControls;
+#endif
 		EXCEPTION_BITMAP ExceptionBitmap;
 		uint64_t TSCOffset;
 		uint64_t TSCMultiplier;

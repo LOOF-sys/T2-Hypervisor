@@ -311,4 +311,11 @@ xor rax, rax
 ret
 return_routine endp
 
+check_performance_monitoring_version proc
+mov rax, 0Ah
+cpuid
+and rax, 0FFh
+ret
+check_performance_monitoring_version endp
+
 end
