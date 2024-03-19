@@ -65,6 +65,7 @@ namespace Functions
 	DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector);
 	GDT_SEGMENT_REGISTER GetSegmentRegister(SEGMENT_SELECTOR Selector);
 	PSEGMENT_DESCRIPTOR GetSegmentDescriptor(SEGMENT_SELECTOR Selector);
+	bool ObtainLock(PKSPIN_LOCK LockVariable);
 	void AcquireSpinLock(PKSPIN_LOCK LockVariable);
 	void ReleaseSpinLock(PKSPIN_LOCK LockVariable);
 	PAPIC_ID GetApicIdTable();
@@ -74,6 +75,7 @@ namespace Functions
 	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs);
 	void AutoSetupVMCSField32(uint32_t MSRCode, uint32_t* Field);
 	void AutoSetupVMCSField64(uint32_t MSRCode, uint64_t* Field);
+	void AnalyzeControls32(uint64_t MSR);
 	template <typename WantedType, typename TargetType>
 	__forceinline WantedType ReferenceAsNewType(TargetType PointerToData)
 	{

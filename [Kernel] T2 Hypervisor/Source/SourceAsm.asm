@@ -263,11 +263,16 @@ ret
 setvirtipi endp
 
 obtain_lock proc ; tries to lock the bus and checks if successful with bit operation
+cmp qword ptr [rcx], 1
+jne valid
+xor rax, rax
+ret
+valid:
 mov rax, 0
 mov rbx, 1
 cmp rax, rbx ; set CF to 1
 lock bts qword ptr [rcx], rax
-jb locked
+jnc locked
 xor rax, rax
 ret
 locked:
@@ -311,7 +316,7 @@ xor rax, rax
 ret
 return_routine endp
 
-check_performance_monitoring_version proc
+check_performance_monitoring_version proc ; version = 1 for 11th gen cpu
 mov rax, 0Ah
 cpuid
 and rax, 0FFh

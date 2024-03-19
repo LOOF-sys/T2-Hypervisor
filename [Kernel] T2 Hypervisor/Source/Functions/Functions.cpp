@@ -169,6 +169,11 @@ namespace Functions
 		return DetailedMemory;
 	}
 
+	bool ObtainLock(PKSPIN_LOCK LockVariable)
+	{
+		return obtain_lock((PBYTE)&LockVariable);
+	}
+
 	void AcquireSpinLock(PKSPIN_LOCK LockVariable)
 	{
 		return enter_spin_wait((PBYTE)LockVariable);
@@ -239,6 +244,33 @@ namespace Functions
 	uint64_t AutoSetReservedBits64(uint32_t Fields, uint64_t MSR)
 	{
 		return Fields | MSR;
+	}
+
+	void AnalyzeControls32(uint64_t MSR)
+	{
+		uint32_t Lower = LOWER_QWORD(MSR); // controls all to be set to zero
+		uint32_t Upper = UPPER_QWORD(MSR); // controls all to be set to one
+		BitSpecificInt32 FieldBits = (uint64_t)0;
+		BitSpecificInt32 LowerBits = Lower;
+		BitSpecificInt32 UpperBits = Upper;
+		for (uint8_t i = 0; i < 32; i++)
+		{
+			if (!LowerBits[i] && !UpperBits[i])
+			{
+				DbgPrintEx(0, 0, "%lu (Reserved Bit): 0\n", i);
+				continue;
+			}
+			if ((!LowerBits[i] && UpperBits[i]) || (LowerBits[i] && !UpperBits[i]))
+			{
+				DbgPrintEx(0, 0, "%lu  (Control Bit): 1|0\n", i);
+				continue;
+			}
+			if (LowerBits[i] && UpperBits[i])
+			{
+				DbgPrintEx(0, 0, "%lu (Reserved Bit): 1\n", i);
+				continue;
+			}
+		}
 	}
 
 	/* old method that doesnt work anymore
