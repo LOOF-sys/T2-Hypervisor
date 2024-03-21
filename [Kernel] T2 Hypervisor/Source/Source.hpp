@@ -118,9 +118,9 @@
 #define VMX_GUESTSTATE_GS_SELECTOR 0x80A
 #define VMX_GUESTSTATE_LDTR_SELECTOR 0x80C
 #define VMX_GUESTSTATE_TR_SELECTOR 0x80E
+#if (__INTEL_GENERATION__ >= 14)
 #define VMX_GUESTSTATE_INTERRUPT_STATUS 0x810
 #define VMX_GUESTSTATE_PML_INDEX 0x812
-#if (__INTEL_GENERATION__ >= 14)
 #define VMX_GUESTSTATE_UINV 0x814
 #endif
 #define VMX_GUESTSTATEF_IA32_DEBUGCTL 0x2802
@@ -141,11 +141,11 @@
 #define VMX_GUESTSTATEH_PDPTE2 0x280F
 #define VMX_GUESTSTATEF_PDPTE3 0x2810
 #define VMX_GUESTSTATEH_PDPTE3 0x2811
+#if (__INTEL_GENERATION__ >= 14)
 #define VMX_GUESTSTATEF_IA32_BNDCFGS 0x2812
 #define VMX_GUESTSTATEH_IA32_BNDCFGS 0x2813
 #define VMX_GUESTSTATEF_IA32_RTIT_CTL 0x2814
 #define VMX_GUESTSTATEH_IA32_RTIT_CTL 0x2815
-#if (__INTEL_GENERATION__ >= 14)
 #define VMX_GUESTSTATEF_IA32_LBR_CTL 0x2816
 #define VMX_GUESTSTATEH_IA32_LBR_CTL 0x2817
 #define VMX_GUESTSTATEF_IA32_PKRS 0x2818
@@ -1627,8 +1627,6 @@ typedef struct VM_CONTROL_STRUCTURE
 		MSR_BITMAPS MsrsBitmap;
 		uint64_t ExecutiveVMCSPointer; // used in SMM interrupts & SMM, SMM Vm exits also use this field
 		EXTENDEND_PAGE_TABLE_POINTER ExtendedPageTablePointer; // base address of EPT PML4 Table (and some other bits for info)
-
-		// === past this point most of the fields i have zero clue about, just copying the format atp === //
 		uint16_t VirtualProcessorIdentifier;
 		uint32_t PLEGap;
 		uint32_t PLEWindow;

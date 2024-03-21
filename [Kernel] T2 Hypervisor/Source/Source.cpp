@@ -22,7 +22,7 @@ unsigned char __dbg_vmwrite(size_t Field, size_t FieldValue)
 	return 0;
 }
 
-#define __vmx_vmwrite(Field, FieldValue) __dbg_vmwrite(Field, FieldValue)
+//#define __vmx_vmwrite(Field, FieldValue) __dbg_vmwrite(Field, FieldValue)
 
 // use all allocated pages and enter vmx
 KSPIN_LOCK DebugLock = false;
@@ -64,7 +64,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	PRIMARY_VM_EXIT_CONTROLS PrimaryVmExitControls = {};
 	VM_ENTRY_CONTROLS VmEntryControls = {};
 	INTERRUPTIBILITY_STATE InterruptabilityState = {};
-	GUEST_INTERRUPT_STATUS InterruptStatus = {};
 
 	uint64_t VmxBasicBit55 = readvmxbasic();
 	VmxBasicBit55 = (VmxBasicBit55 & IA32_VMX_BASIC_BIT55) != 0;
@@ -76,6 +75,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
+	/*
 	// all control fields set here
 	PinBasedVmExecutionControls.ExternalInterruptHandling = true; // intercept interrupts that normally go to IDT
 	PinBasedVmExecutionControls.NMIExiting = true; // vmexit on NMI (obvious in the name)
@@ -103,6 +103,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	PrimaryVmExitControls.SaveDebugControls = true; // setup
 	PrimaryVmExitControls.Save_IA32_EFER = true; // setup
 	PrimaryVmExitControls.Save_IA32_PAT = true; // setup
+	*/
 
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
@@ -158,7 +159,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATE_LDTR_ACCESS_RIGHTS, 0); // not used
 	__vmx_vmwrite(VMX_GUESTSTATE_TR_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&TR.AccessRights));
 	__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPTIBILITY_STATE, ReferenceAsNewType<size_t>(&InterruptabilityState));
-	__vmx_vmwrite(VMX_GUESTSTATE_SMBASE, 0);
+	__vmx_vmwrite(VMX_GUESTSTATE_SMBASE, 0x30000);
 	__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_CS, __readmsr(MSR_IA32_SYSENTER_CS));
 	__vmx_vmwrite(VMX_GUESTSTATEF_VMCS_LINK_POINTER, ~(uint64_t)1);
 	__vmx_vmwrite(VMX_GUESTSTATE_ES_SELECTOR, ReferenceAsNewType<size_t>(&ES.Selector));
@@ -169,12 +170,9 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATE_GS_SELECTOR, ReferenceAsNewType<size_t>(&GS.Selector));
 	__vmx_vmwrite(VMX_GUESTSTATE_LDTR_SELECTOR, 0);
 	__vmx_vmwrite(VMX_GUESTSTATE_TR_SELECTOR, ReferenceAsNewType<size_t>(&TR.Selector));
-	__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPT_STATUS, ReferenceAsNewType<size_t>(&InterruptStatus));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_DEBUGCTL, __readmsr(MSR_IA32_DEBUGCTL));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_EFER, __readmsr(MSR_IA32_EFER));
-	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_BNDCFGS, __readmsr(MSR_IA32_BNDCFGS));
-	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_RTIT_CTL, __readmsr(MSR_IA32_RTIT_CTL));
 
 	// host state
 	__vmx_vmwrite(VMX_HOSTSTATE_CR0, __readcr0());
@@ -236,6 +234,7 @@ void MainFunction(PVOID Args)
 		return;
 	}
 
+	/*
 	if (!(get_xapic_id() % 2) && ObtainLock(&DebugLock))
 	{
 		AnalyzeControls32(MSR_IA32_VMX_TRUE_PINBASED_CTLS);
@@ -245,6 +244,7 @@ void MainFunction(PVOID Args)
 		AnalyzeControls32(MSR_IA32_VMX_TRUE_ENTRY_CTLS);
 		ReleaseSpinLock(&DebugLock);
 	}
+	*/
 
 	/* Processor supports x2Apic mode and is an xApic processor (32 bit apic id) */
 	// First IPI to send out is to retrieve all APIC Ids
