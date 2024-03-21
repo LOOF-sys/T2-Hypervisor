@@ -236,16 +236,6 @@ namespace Functions
 		return (PVOID)MmGetPhysicalAddress(VirtualAddress).QuadPart;
 	}
 
-	uint32_t AutoSetReservedBits32(uint32_t Fields, uint32_t Lower, uint32_t Upper)
-	{
-		return (Fields & Upper) | Lower;
-	}
-
-	uint64_t AutoSetReservedBits64(uint32_t Fields, uint64_t MSR)
-	{
-		return Fields | MSR;
-	}
-
 	void AnalyzeControls32(uint64_t MSRCode)
 	{
 		uint64_t MSR = __readmsr(MSRCode);
@@ -279,7 +269,7 @@ namespace Functions
 
 	void AutoSetupVMCSField64(uint32_t MSRCode, uint64_t* Field)
 	{
-		uint32_t ReturnValue = AutoSetReservedBits64(0, __readmsr(MSRCode));
+		uint32_t ReturnValue = __readmsr(MSRCode);
 		memcpy(Field, &ReturnValue, sizeof(ReturnValue));
 	}
 
@@ -288,7 +278,7 @@ namespace Functions
 		uint64_t BitIndicators = __readmsr(MSRCode);
 		uint32_t Upper = UPPER_QWORD(BitIndicators);
 		uint32_t Lower = LOWER_QWORD(BitIndicators);
-		uint32_t ReturnValue = AutoSetReservedBits32(0, Lower, Upper);
+		uint32_t ReturnValue = Upper & Lower;
 		memcpy(Field, &ReturnValue, sizeof(ReturnValue));
 	}
 

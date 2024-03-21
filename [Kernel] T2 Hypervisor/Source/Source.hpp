@@ -1111,7 +1111,7 @@ typedef struct PIN_BASED_VM_EXECUTION_CONTROLS
 #endif
 
 /*
-Lower: 01001110100001111000000000100000
+Lower: 01001110100001100000000000100000
 Upper: 01111111111111111001111111111111
 */
 #if (__INTEL_GENERATION__ >= 14)
@@ -1159,7 +1159,10 @@ typedef struct PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 	uint32_t MWAITExiting : 1;
 	uint32_t RDPMCExiting : 1;
 	uint32_t RDTSCExiting : 1;
-	uint32_t Reserved4 : 6;
+	uint32_t Reserved4 : 2;
+	uint32_t CR3LoadExiting : 1;
+	uint32_t CR3StoreExiting : 1;
+	uint32_t Reserved5 : 2;
 	uint32_t CR8LoadExiting : 1;
 	uint32_t CR8StoreExiting : 1;
 	uint32_t UseTPRShadowing : 1;
