@@ -79,7 +79,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	// all control fields set here
 	PinBasedVmExecutionControls.ExternalInterruptHandling = true; // intercept interrupts that normally go to IDT
 	PinBasedVmExecutionControls.NMIExiting = true; // vmexit on NMI (obvious in the name)
-	PinBasedVmExecutionControls.ProcessPostedInterrupts = true;
 	PinBasedVmExecutionControls.VirtualNMIs = true;
 
 	// all primary control fields set here
@@ -87,21 +86,17 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	PrimaryProcessorBasedVmExecutionControls.PauseExiting = true;
 
 	// all secondary control fields set here
-	SecondaryProcessorBasedVmExecutionControls.ConcealVMXFromProcessorTrace = true;
+	SecondaryProcessorBasedVmExecutionControls.EnableEPT = true;
+	SecondaryProcessorBasedVmExecutionControls.DescriptorTableExiting = true;
 
 	// vm entry controls all set here
-	VmEntryControls.DeactivateDualMonitorTreatment = true;
-	VmEntryControls.ConcealVMXFromProcessorTrace = true;
 	VmEntryControls.LoadDebugControls = true;
 	VmEntryControls.Load_IA32_EFER = true;
 	VmEntryControls.Load_IA32_BNDCFGS = true;
 	VmEntryControls.EntryToSMM = false; // not launching into SMM
-	VmEntryControls.Load_IA32_PAT = true;
-	VmEntryControls.Load_RTIT_CTL = true;
 
 	// vm exit controls set here
 	PrimaryVmExitControls.AcknowledgeInterruptOnExit = true;
-	PrimaryVmExitControls.ConcealVMXFromProcessorTrace = true;
 	PrimaryVmExitControls.HostAddressSpaceSize = true; // x64 = 1, not setup
 	PrimaryVmExitControls.Load_IA32_EFER = true; // setup
 	PrimaryVmExitControls.Load_IA32_PAT = true; // setup
@@ -241,7 +236,15 @@ void MainFunction(PVOID Args)
 		return;
 	}
 
-	AnalyzeControls32(MSR_IA32_VMX_TRUE_PINBASED_CTLS);
+	if (!(get_xapic_id() % 2) && ObtainLock(&DebugLock))
+	{
+		AnalyzeControls32(MSR_IA32_VMX_TRUE_PINBASED_CTLS);
+		AnalyzeControls32(MSR_IA32_VMX_PROCBASED_CTLS);
+		AnalyzeControls32(MSR_IA32_VMX_PROCBASED_CTLS2);
+		AnalyzeControls32(MSR_IA32_VMX_TRUE_EXIT_CTLS);
+		AnalyzeControls32(MSR_IA32_VMX_TRUE_ENTRY_CTLS);
+		ReleaseSpinLock(&DebugLock);
+	}
 
 	/* Processor supports x2Apic mode and is an xApic processor (32 bit apic id) */
 	// First IPI to send out is to retrieve all APIC Ids

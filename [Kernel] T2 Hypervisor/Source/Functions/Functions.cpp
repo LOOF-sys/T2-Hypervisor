@@ -246,31 +246,18 @@ namespace Functions
 		return Fields | MSR;
 	}
 
-	void AnalyzeControls32(uint64_t MSR)
+	void AnalyzeControls32(uint64_t MSRCode)
 	{
+		uint64_t MSR = __readmsr(MSRCode);
 		uint32_t Lower = LOWER_QWORD(MSR); // controls all to be set to zero
 		uint32_t Upper = UPPER_QWORD(MSR); // controls all to be set to one
-		BitSpecificInt32 FieldBits = (uint64_t)0;
 		BitSpecificInt32 LowerBits = Lower;
 		BitSpecificInt32 UpperBits = Upper;
-		for (uint8_t i = 0; i < 32; i++)
-		{
-			if (!LowerBits[i] && !UpperBits[i])
-			{
-				DbgPrintEx(0, 0, "%lu (Reserved Bit): 0\n", i);
-				continue;
-			}
-			if ((!LowerBits[i] && UpperBits[i]) || (LowerBits[i] && !UpperBits[i]))
-			{
-				DbgPrintEx(0, 0, "%lu  (Control Bit): 1|0\n", i);
-				continue;
-			}
-			if (LowerBits[i] && UpperBits[i])
-			{
-				DbgPrintEx(0, 0, "%lu (Reserved Bit): 1\n", i);
-				continue;
-			}
-		}
+		DbgPrintEx(0, 0, "MSR 0x%08x\nLower: ", MSRCode);
+		for (uint8_t i = 0; i < 32; i++) DbgPrintEx(0, 0, "%lu", LowerBits[i]);
+		DbgPrintEx(0, 0, "\nUpper: ");
+		for (uint8_t i = 0; i < 32; i++) DbgPrintEx(0, 0, "%lu", UpperBits[i]);
+		DbgPrintEx(0, 0, "\n");
 	}
 
 	/* old method that doesnt work anymore
