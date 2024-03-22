@@ -75,8 +75,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
-	DbgPrintEx(0, 0, "%lu\n", PrimaryProcessorBasedVmExecutionControls);
-
 	/*
 	// all control fields set here
 	PinBasedVmExecutionControls.ExternalInterruptHandling = true; // intercept interrupts that normally go to IDT
@@ -236,6 +234,7 @@ void MainFunction(PVOID Args)
 		return;
 	}
 
+	/*
 	if (!(get_xapic_id() % 2) && ObtainLock(&DebugLock))
 	{
 		AnalyzeControls32(MSR_IA32_VMX_TRUE_PINBASED_CTLS);
@@ -245,6 +244,7 @@ void MainFunction(PVOID Args)
 		AnalyzeControls32(MSR_IA32_VMX_TRUE_ENTRY_CTLS);
 		ReleaseSpinLock(&DebugLock);
 	}
+	*/
 
 	/* Processor supports x2Apic mode and is an xApic processor (32 bit apic id) */
 	// First IPI to send out is to retrieve all APIC Ids

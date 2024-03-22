@@ -1170,7 +1170,7 @@ typedef struct PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 	uint32_t MovDebugRegisterExiting : 1;
 	uint32_t UnconditionalIOExiting : 1;
 	uint32_t UseIOBitmaps : 1;
-	uint32_t Reserved5 : 1;
+	uint32_t Reserved6 : 1;
 	uint32_t MonitorTrapFlag : 1;
 	uint32_t UseMSRBitmaps : 1;
 	uint32_t MonitorExiting : 1;
