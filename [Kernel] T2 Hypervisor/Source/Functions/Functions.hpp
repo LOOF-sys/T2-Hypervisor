@@ -55,7 +55,6 @@ namespace Functions
 	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL, 0x1000 });
 	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo = 0x1000, INITALIZE_WITH_REFERENCE InitalizeWithReference = { false, AT_VIRTUAL, 0x1000 });
 	PVOID GetPhysicalAddressFromVirtual(PVOID VirtualAddress);
-	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure);
 	NTSTATUS CreateThread(PHANDLE Thread, KSTART_ROUTINE EntryPoint, PVOID Arguments);
 	PVOID ToCanocialVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
 	PVOID ToNonCanonicalVirtualAddress(PVOID VirtualAddress, uint64_t AddressBitSize = 48);
@@ -76,6 +75,7 @@ namespace Functions
 	void AutoSetupVMCSField32(uint32_t MSRCode, uint32_t* Field);
 	void AutoSetupVMCSField64(uint32_t MSRCode, uint64_t* Field);
 	void AnalyzeControls32(uint64_t MSR);
+	uint64_t ControlRegisterSetReservedBits(uint64_t ControlRegister, uint64_t MSR0, uint64_t MSR1);
 	template <typename WantedType, typename TargetType>
 	__forceinline WantedType ReferenceAsNewType(TargetType PointerToData)
 	{

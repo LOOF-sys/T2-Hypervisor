@@ -39,7 +39,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 
 	// this sets up all of the fields in the vmcs (including reserved bits and revision id)
 	VM_CONTROL_STRUCTURE Vmcs = {};
-	InitalizeVmControlStructure(&Vmcs);
+	Vmcs.RevisionId = (readvmxbasic() & 0x7FFFFFFF);
 
 	// IDTR from cpu
 	DESCRIPTOR_TABLE_REGISTER IDTR = {};
@@ -75,35 +75,15 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
-	/*
-	// all control fields set here
-	PinBasedVmExecutionControls.ExternalInterruptHandling = true; // intercept interrupts that normally go to IDT
-	PinBasedVmExecutionControls.NMIExiting = true; // vmexit on NMI (obvious in the name)
-	PinBasedVmExecutionControls.VirtualNMIs = true;
+	DbgPrintEx(0, 0, "Pin Processor Controls: %lu\n", PinBasedVmExecutionControls);
+	DbgPrintEx(0, 0, "Primary Processor Controls: %lu\n", PrimaryProcessorBasedVmExecutionControls);
+	DbgPrintEx(0, 0, "Secondary Processor Controls: %lu\n", SecondaryProcessorBasedVmExecutionControls);
+	DbgPrintEx(0, 0, "Primary Vm Exit Controls: %lu\n", PrimaryVmExitControls);
+	DbgPrintEx(0, 0, "Vm Entry Controls: %lu\n", VmEntryControls);
 
-	// all primary control fields set here
-	PrimaryProcessorBasedVmExecutionControls.ActivateSecondaryControls = true;
-	PrimaryProcessorBasedVmExecutionControls.PauseExiting = true;
-
-	// all secondary control fields set here
-	SecondaryProcessorBasedVmExecutionControls.EnableEPT = true;
-	SecondaryProcessorBasedVmExecutionControls.DescriptorTableExiting = true;
-
-	// vm entry controls all set here
-	VmEntryControls.LoadDebugControls = true;
-	VmEntryControls.Load_IA32_EFER = true;
-	VmEntryControls.Load_IA32_BNDCFGS = true;
-	VmEntryControls.EntryToSMM = false; // not launching into SMM
-
-	// vm exit controls set here
-	PrimaryVmExitControls.AcknowledgeInterruptOnExit = true;
-	PrimaryVmExitControls.HostAddressSpaceSize = true; // x64 = 1, not setup
-	PrimaryVmExitControls.Load_IA32_EFER = true; // setup
-	PrimaryVmExitControls.Load_IA32_PAT = true; // setup
-	PrimaryVmExitControls.SaveDebugControls = true; // setup
-	PrimaryVmExitControls.Save_IA32_EFER = true; // setup
-	PrimaryVmExitControls.Save_IA32_PAT = true; // setup
-	*/
+	PrimaryProcessorBasedVmExecutionControls.CR3LoadExiting = true; // required
+	PrimaryProcessorBasedVmExecutionControls.CR3StoreExiting = true; // required
+	PrimaryProcessorBasedVmExecutionControls.HLTExiting = true;
 
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
@@ -120,6 +100,12 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_CONTROLS_SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&SecondaryProcessorBasedVmExecutionControls));
 	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_VM_EXIT_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryVmExitControls));
 	__vmx_vmwrite(VMX_CONTROLS_VM_ENTRY_CONTROLS, ReferenceAsNewType<size_t>(&VmEntryControls));
+	__vmx_vmwrite(VMX_CONTROLS_CR0_READSHADOW, ControlRegisterSetReservedBits(__readcr0(), MSR_IA32_VMX_CR0_FIXED0, MSR_IA32_VMX_CR0_FIXED1));
+	__vmx_vmwrite(VMX_CONTROLS_CR4_READSHADOW, ControlRegisterSetReservedBits(__readcr4(), MSR_IA32_VMX_CR4_FIXED0, MSR_IA32_VMX_CR4_FIXED1));
+	__vmx_vmwrite(VMX_CONTROLS_CR0_GH_MASK, ControlRegisterSetReservedBits(__readcr0(), MSR_IA32_VMX_CR0_FIXED0, MSR_IA32_VMX_CR0_FIXED1));
+	__vmx_vmwrite(VMX_CONTROLS_CR4_GH_MASK, ControlRegisterSetReservedBits(__readcr4(), MSR_IA32_VMX_CR4_FIXED0, MSR_IA32_VMX_CR4_FIXED1));
+	__vmx_vmwrite(VMX_CONTROLS_CR3_TARGET_COUNT, 1);
+	__vmx_vmwrite(VMX_CONTROLS_CR3_TARGET_VALUE_0, __readcr3());
 
 	// Guest State
 	__vmx_vmwrite(VMX_GUESTSTATE_CR0, __readcr0());
@@ -161,7 +147,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPTIBILITY_STATE, ReferenceAsNewType<size_t>(&InterruptabilityState));
 	__vmx_vmwrite(VMX_GUESTSTATE_SMBASE, 0x30000);
 	__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_CS, __readmsr(MSR_IA32_SYSENTER_CS));
-	__vmx_vmwrite(VMX_GUESTSTATEF_VMCS_LINK_POINTER, ~(uint64_t)1);
+	__vmx_vmwrite(VMX_GUESTSTATEF_VMCS_LINK_POINTER, ~0ULL);
 	__vmx_vmwrite(VMX_GUESTSTATE_ES_SELECTOR, ReferenceAsNewType<size_t>(&ES.Selector));
 	__vmx_vmwrite(VMX_GUESTSTATE_CS_SELECTOR, ReferenceAsNewType<size_t>(&CS.Selector));
 	__vmx_vmwrite(VMX_GUESTSTATE_SS_SELECTOR, ReferenceAsNewType<size_t>(&SS.Selector));
@@ -324,6 +310,8 @@ void DriverUnload(PDRIVER_OBJECT DriverObject) { DbgPrintEx(0, 0, "Driver unload
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
 	if (DriverObject) DriverObject->DriverUnload = DriverUnload;
+	AnalyzeControls32(MSR_IA32_VMX_TRUE_ENTRY_CTLS);
+	AnalyzeControls32(MSR_IA32_VMX_ENTRY_CTLS);
 	NTSTATUS Code = 0;
 	if (!NT_SUCCESS(Code = CreateThread(&Thread, MainFunction, NULL)))
 	{

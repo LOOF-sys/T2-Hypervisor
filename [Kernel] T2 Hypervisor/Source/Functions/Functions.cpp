@@ -278,39 +278,30 @@ namespace Functions
 		uint64_t BitIndicators = __readmsr(MSRCode);
 		uint32_t Upper = UPPER_QWORD(BitIndicators);
 		uint32_t Lower = LOWER_QWORD(BitIndicators);
-		uint32_t ReturnValue = Upper & Lower;
+		uint32_t ReturnValue = Lower & Upper;
 		memcpy(Field, &ReturnValue, sizeof(ReturnValue));
 	}
 
-	// using the documented "all" bit msrs to show every reserved bits exact value
-	void InitalizeVmControlStructure(PVM_CONTROL_STRUCTURE ControlStructure)
+	uint64_t ControlRegisterSetReservedBits(uint64_t ControlRegister, uint64_t MSR0, uint64_t MSR1)
 	{
-		ControlStructure->RevisionId = (readvmxbasic() & 0x7FFFFFFF);
-
-		/*
-		// Pin Based Vm Execution Controls
-		AutoSetupVMCSField(0x48D, (uint32_t*)&ControlStructure->VmExectionControlFields.PinBasedVmExecutionControls);
-
-		// Primary Processor Based Vm Execution Controls
-		AutoSetupVMCSField(0x48E, (uint32_t*)&ControlStructure->VmExectionControlFields.PrimaryProcessorBasedVmExecutionControls);
-
-		// Secondary Processor Based Vm Execution Controls
-		AutoSetupVMCSField(0x48B, (uint32_t*)&ControlStructure->VmExectionControlFields.SecondaryProcessorBasedVmExecutionControls);
-
-		// Teritary Processor Based Vm Execution Controls
-		AutoSetupVMCSField(0x492, (uint32_t*)&ControlStructure->VmExectionControlFields.TeritaryProcessorBasedVmExecutionControls);
-
-		// Primary VM Exit Controls
-		AutoSetupVMCSField(0x48F, (uint32_t*)&ControlStructure->VmExitControlFields.PrimaryVmExitControls);
-
-		// Secondary VM Exit Controls
-		AutoSetupVMCSField(0x493, (uint32_t*)&ControlStructure->VmExitControlFields.SecondaryVmExitControls);
-
-		// Vm Entry Controls
-		AutoSetupVMCSField(0x490, (uint32_t*)&ControlStructure->VmEntryControlFields.VmEntryControls);
-		*/
-		//DbgPrintEx(0, 0, "Test: %lu\n", ControlStructure->VmExectionControlFields.SecondaryProcessorBasedVmExecutionControls);
-		// continue to finish the auto reserved bit settings of all of the fields that have reserved bits
+		BitSpecificInt64 ControlRegisterBits = ControlRegister;
+		BitSpecificInt64 MSR0Value = __readmsr(MSR0);
+		BitSpecificInt64 MSR1Value = __readmsr(MSR1);
+		for (uint8_t i = 0; i < 64; i++)
+		{
+			if (!MSR0Value[i] && MSR1Value[i]) continue; // non restricted bit
+			if (!MSR0Value[i] && !MSR1Value[i])
+			{
+				ControlRegisterBits.setbit(i, false);
+				continue;
+			}
+			if (MSR0Value[i] && MSR1Value[i])
+			{
+				ControlRegisterBits.setbit(i, true);
+				continue;
+			}
+		}
+		return ControlRegisterBits.value();
 	}
 
 	NTSTATUS CreateThread(PHANDLE Thread, KSTART_ROUTINE EntryPoint, PVOID Arguments)

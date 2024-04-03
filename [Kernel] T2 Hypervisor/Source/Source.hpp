@@ -334,6 +334,12 @@
 // Vm Entry Controls
 #define MSR_IA32_VMX_TRUE_ENTRY_CTLS 0x490
 #define MSR_IA32_VMX_ENTRY_CTLS 0x484
+// CR0 GH Mask reserved bits
+#define MSR_IA32_VMX_CR0_FIXED0 0x486
+#define MSR_IA32_VMX_CR0_FIXED1 0x487
+// CR4 GH Mask reserved bits
+#define MSR_IA32_VMX_CR4_FIXED0 0x488
+#define MSR_IA32_VMX_CR4_FIXED1 0x489
 
 #if (TEST_MODE)
 #define DbgPrintEx DbgPrintEx
@@ -1082,178 +1088,154 @@ typedef struct INTERRUPT_DESCRIPTOR_TABLE_REGISTER
 	uint32_t Limit;
 };
 
-/*
-Lower: 01101000000000000000000000000000
-Upper: 11111100000000000000000000000000
-*/
-#if (__INTEL_GENERATION__ >= 14)
+// 0001
 typedef struct PIN_BASED_VM_EXECUTION_CONTROLS
 {
-	uint32_t ExternalInterruptHandling : 1;
-	uint32_t Reserved1 : 2;
-	uint32_t NMIExiting : 1;
-	uint32_t Reserved2 : 1;
-	uint32_t VirtualNMIs : 1;
-	uint32_t ActivateVMXPreEmptionTimer : 1;
-	uint32_t ProcessPostedInterrupts : 1;
-	uint32_t Reserved3 : 24;
+	uint32_t ExternalInterruptHandling : 1; // 0
+	uint32_t Reserved1 : 2; // 1-2
+	uint32_t NMIExiting : 1; // 3
+	uint32_t Reserved2 : 1; // 4
+	uint32_t VirtualNMIs : 1; // 5
+	uint32_t ActivateVMXPreEmptionTimer : 1; // 6
+	uint32_t ProcessPostedInterrupts : 1; // 7
+	uint32_t Reserved3 : 24; // 8 - 31
 };
-#else
-typedef struct PIN_BASED_VM_EXECUTION_CONTROLS
-{
-	uint32_t ExternalInterruptHandling : 1;
-	uint32_t Reserved1 : 2;
-	uint32_t NMIExiting : 1;
-	uint32_t Reserved2 : 1;
-	uint32_t VirtualNMIs : 1;
-	uint32_t Reserved3 : 26;
-};
-#endif
+// shift by bit positions
+#define PIN_BASED_VM_EXECUTION_CONTROLS_EXTERNAL_INTERRUPT_HANDLING 1
+#define PIN_BASED_VM_EXECUTION_CONTROLS_NMI_EXITING (1 << 3)
+#define PIN_BASED_VM_EXECUTION_CONTROLS_VIRTUAL_NMI (1 << 5)
+#define PIN_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_PREEMPTION_TIMER (1 << 6)
+#define PIN_BASED_VM_EXECUTION_CONTROLS_PROCESS_POSTED_INTERRUPTS (1 << 7)
 
-/*
-Lower: 01001110100001100000000000100000
-Upper: 01111111111111111001111111111111
-*/
-#if (__INTEL_GENERATION__ >= 14)
 typedef struct PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 {
-	uint32_t Reserved1 : 2;
-	uint32_t InterruptWindowExiting : 1;
-	uint32_t UseTSCOffsetting : 1; // used to spoof TIME_STAMP_COUNTER MSR
-	uint32_t Reserved2 : 3;
-	uint32_t HLTExiting : 1;
-	uint32_t Reserved3 : 1;
-	uint32_t INVLPGExiting : 1;
-	uint32_t MWAITExiting : 1;
-	uint32_t RDPMCExiting : 1;
-	uint32_t RDTSCExiting : 1;
-	uint32_t Reserved4 : 2;
-	uint32_t CR3LoadExiting : 1;
-	uint32_t CR3StoreExiting : 1;
-	uint32_t ActivateTeritaryControls : 1;
-	uint32_t Reserved5 : 1;
-	uint32_t CR8LoadExiting : 1;
-	uint32_t CR8StoreExiting : 1;
-	uint32_t UseTPRShadowing : 1;
-	uint32_t NMIWindowExiting : 1;
-	uint32_t MovDebugRegisterExiting : 1;
-	uint32_t UnconditionalIOExiting : 1;
-	uint32_t UseIOBitmaps : 1;
-	uint32_t Reserved6 : 1;
-	uint32_t MonitorTrapFlag : 1;
-	uint32_t UseMSRBitmaps : 1;
-	uint32_t MonitorExiting : 1;
-	uint32_t PauseExiting : 1;
-	uint32_t ActivateSecondaryControls : 1;
+	uint32_t Reserved1 : 2; // 0-1
+	uint32_t InterruptWindowExiting : 1; // 2
+	uint32_t UseTSCOffsetting : 1; // 3
+	uint32_t Reserved2 : 3; // 4-6
+	uint32_t HLTExiting : 1; // 7
+	uint32_t Reserved3 : 1; // 8
+	uint32_t INVLPGExiting : 1; // 9
+	uint32_t MWAITExiting : 1; // 10
+	uint32_t RDPMCExiting : 1; // 11
+	uint32_t RDTSCExiting : 1; // 12
+	uint32_t Reserved4 : 2; // 13-14
+	uint32_t CR3LoadExiting : 1; // 15
+	uint32_t CR3StoreExiting : 1; // 16
+	uint32_t ActivateTeritaryControls : 1; // 17
+	uint32_t Reserved5 : 1; // 18
+	uint32_t CR8LoadExiting : 1; // 19
+	uint32_t CR8StoreExiting : 1; // 20
+	uint32_t UseTPRShadowing : 1; // 21
+	uint32_t NMIWindowExiting : 1; // 22
+	uint32_t MovDebugRegisterExiting : 1; // 23
+	uint32_t UnconditionalIOExiting : 1; // 24
+	uint32_t UseIOBitmaps : 1; // 25
+	uint32_t Reserved6 : 1; // 26
+	uint32_t MonitorTrapFlag : 1; // 27
+	uint32_t UseMSRBitmaps : 1; // 28
+	uint32_t MonitorExiting : 1; // 29
+	uint32_t PauseExiting : 1; // 30
+	uint32_t ActivateSecondaryControls : 1; // 31
 };
-#else
-typedef struct PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
-{
-	uint32_t Reserved1 : 2;
-	uint32_t InterruptWindowExiting : 1;
-	uint32_t UseTSCOffsetting : 1; // used to spoof TIME_STAMP_COUNTER MSR
-	uint32_t Reserved2 : 3;
-	uint32_t HLTExiting : 1;
-	uint32_t Reserved3 : 1;
-	uint32_t INVLPGExiting : 1;
-	uint32_t MWAITExiting : 1;
-	uint32_t RDPMCExiting : 1;
-	uint32_t RDTSCExiting : 1;
-	uint32_t Reserved4 : 2;
-	uint32_t CR3LoadExiting : 1;
-	uint32_t CR3StoreExiting : 1;
-	uint32_t Reserved5 : 2;
-	uint32_t CR8LoadExiting : 1;
-	uint32_t CR8StoreExiting : 1;
-	uint32_t UseTPRShadowing : 1;
-	uint32_t NMIWindowExiting : 1;
-	uint32_t MovDebugRegisterExiting : 1;
-	uint32_t UnconditionalIOExiting : 1;
-	uint32_t UseIOBitmaps : 1;
-	uint32_t Reserved6 : 1;
-	uint32_t MonitorTrapFlag : 1;
-	uint32_t UseMSRBitmaps : 1;
-	uint32_t MonitorExiting : 1;
-	uint32_t PauseExiting : 1;
-	uint32_t ActivateSecondaryControls : 1;
-};
-#endif
+// shift by bit positions
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_INTERRUPT_WINDOW_EXITING (1 << 2)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_USE_TSC_OFFSETTING (1 << 3)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_HLT_EXITING (1 << 7)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_INVPLG_EXITING (1 << 9)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_MWAIT_EXITING (1 << 10)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_RDPMC_EXITING (1 << 11)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_RDTSC_EXITING (1 << 12)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_CR3_LOAD_EXITING (1 << 15)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_CR3_STORE_EXITING (1 << 16)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_TERITARY_CONTROLS (1 << 17)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_CR8_LOAD_EXITING (1 << 19)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_CR8_STORE_EXITING (1 << 20)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_USE_TPR_SHADOWING (1 << 21)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_NMI_WINDOW_EXITING (1 << 22)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_MOVE_DEBUG_REGISTER_EXITING (1 << 23)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNCONDITIONAL_IO_EXITING (1 << 24)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_USE_IO_BITMAPS (1 << 25)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_MONITOR_TRAP_FLAG (1 << 27)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_USE_MSR_BITMAPS (1 << 28)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_MONITOR_EXITING (1 << 29)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_PAUSE_EXITING (1 << 30)
+#define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_SECONDARY_CONTROLS (1 << 31)
 
-/*
-Lower: 00000000000000000000000000000000
-Upper: 01111111001111001010101000000000
-*/
-#if (__INTEL_GENERATION__ >= 14)
 typedef struct SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 {
-	uint32_t VirtualizeAPICAccesses : 1;
-	uint32_t EnableEPT : 1;
-	uint32_t DescriptorTableExiting : 1;
-	uint32_t EnableRDTSCP : 1;
-	uint32_t VirtualizeX2APICMode : 1;
-	uint32_t EnableVPID : 1;
-	uint32_t WBINVDExiting : 1;
-	uint32_t UnrestrictedGuest : 1;
-	uint32_t APICRegisterVirtualization : 1;
-	uint32_t VirtualInterruptDelivery : 1;
-	uint32_t PauseLoopExiting : 1;
-	uint32_t RDRANDExiting : 1;
-	uint32_t EnableINVPCID : 1;
-	uint32_t EnableVMFunctions : 1;
-	uint32_t VMCSShadowing : 1;
-	uint32_t EnableENCLSExiting : 1;
-	uint32_t RDSEEDExiting : 1;
-	uint32_t EnablePageModificationLog : 1;
-	uint32_t EPTVirtualizationExceptions : 1; // probably best to keep this off
-	uint32_t ConcealVMXFromProcessorTrace : 1; // probably best to turn this on
-	uint32_t EnableXSAVESAndXRSTORS : 1;
-	uint32_t PASIDTranslation : 1;
-	uint32_t ModeBasedExecuteControlForEPT : 1;
-	uint32_t SubpageWritePermissionForEPT : 1;
-	uint32_t IntelProcessorTraceUsesGuestPhysicalAddresses : 1;
-	uint32_t UseTSCScaling : 1;
-	uint32_t EnableUserPauseAndWait : 1;
-	uint32_t EnablePConfig : 1;
-	uint32_t ENCLVExiting : 1;
-	uint32_t Reserved : 3;
+	uint32_t VirtualizeAPICAccesses : 1; // 0
+	uint32_t EnableEPT : 1; // 1
+	uint32_t DescriptorTableExiting : 1; // 2
+	uint32_t EnableRDTSCP : 1; // 3
+	uint32_t VirtualizeX2APICMode : 1; // 4
+	uint32_t EnableVPID : 1; // 5
+	uint32_t WBINVDExiting : 1; // 6
+	uint32_t UnrestrictedGuest : 1; // 7
+	uint32_t APICRegisterVirtualization : 1; // 8
+	uint32_t VirtualInterruptDelivery : 1; // 9
+	uint32_t PauseLoopExiting : 1; // 10
+	uint32_t RDRANDExiting : 1; // 11
+	uint32_t EnableINVPCID : 1; // 12
+	uint32_t EnableVMFunctions : 1; // 13
+	uint32_t VMCSShadowing : 1; // 14
+	uint32_t EnableENCLSExiting : 1; // 15
+	uint32_t RDSEEDExiting : 1; // 16
+	uint32_t EnablePageModificationLog : 1; // 17
+	uint32_t EPTVirtualizationExceptions : 1; // 18
+	uint32_t ConcealVMXFromProcessorTrace : 1; // 19
+	uint32_t EnableXSAVESAndXRSTORS : 1; // 20
+	uint32_t PASIDTranslation : 1; // 21
+	uint32_t ModeBasedExecuteControlForEPT : 1; // 22
+	uint32_t SubpageWritePermissionForEPT : 1; // 23
+	uint32_t IntelProcessorTraceUsesGuestPhysicalAddresses : 1; // 24
+	uint32_t UseTSCScaling : 1; // 25
+	uint32_t EnableUserPauseAndWait : 1; // 26
+	uint32_t EnablePConfig : 1; // 27
+	uint32_t ENCLVExiting : 1; // 28
+	uint32_t Reserved1 : 1; // 29
+	uint32_t VMMBusLockDetection : 1; // 30
+	uint32_t InstructionTimeout : 1; // 31
 };
-#else
-typedef struct SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
-{
-	uint32_t Reserved1 : 1;
-	uint32_t EnableEPT : 1;
-	uint32_t DescriptorTableExiting : 1; // IDT instruction vmexiting
-	uint32_t EnableRDTSCP : 1;
-	uint32_t VirtualizeX2APICMode : 1;
-	uint32_t EnableVPID : 1;
-	uint32_t WBINVDExiting : 1;
-	uint32_t UnrestrictedGuest : 1;
-	uint32_t Reserved2 : 2;
-	uint32_t PauseLoopExiting : 1;
-	uint32_t RDRANDExiting : 1;
-	uint32_t EnableINVPCID : 1;
-	uint32_t EnableVMFunctions : 1;
-	uint32_t Reserved3 : 2;
-	uint32_t RDSEEDExiting : 1; // 17
-	uint32_t Reserved4 : 1;
-	uint32_t EPTVirtualizationExceptions : 1; // probably best to keep this off
-	uint32_t Reserved5 : 1;
-	uint32_t EnableXSAVESAndXRSTORS : 1;
-	uint32_t Reserved6 : 1;
-	uint32_t ModeBasedExecuteControlForEPT : 1;
-	uint32_t Reserved7 : 9;
-};
-#endif
+// shift by bit positions
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_VIRTUAL_APIC_ACCESSES 1
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_EPT (1 << 1)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_DESCRIPTOR_TABLE_EXITING (1 << 2)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_RDTSCP (1 << 3)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_VIRTUALIZE_X2APIC_MODE (1 << 4)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_VPID (1 << 5)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_WBINVD_EXITING (1 << 6)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNRESTRICTED_GUEST (1 << 7)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_APIC_REGISTER_VIRTUALIZATION (1 << 8)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_VIRTUAL_INTERRUPT_DELIVERY (1 << 9)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_PAUSE_LOOP_EXITING (1 << 10)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_RDRAND_EXITING (1 << 11)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_INVPCID (1 << 12)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_VM_FUNCTION (1 << 13)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_VMCS_SHADOWING (1 << 14)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_ENCLS_EXITING (1 << 15)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_RDSEED_EXITING (1 << 16)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_PML (1 << 17)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_EPT_VIRTUALIZATION_EXCEPTIONS (1 << 18)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_CONCEAL_VMX_FROM_PT (1 << 19)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_XSAVES_AND_XRSTORS (1 << 20)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_PASID_TRANSLATION (1 << 21)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_MODE_BASED_EXECUTE_CONTROL_FOR_EPT (1 << 22)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_SUBPAGE_WRITE_PERMISSION_FOR_EPT (1 << 23)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_INTEL_PT_USES_GUEST_PHYSICAL_ADDRESSES (1 << 24)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_USE_TSC_SCALING (1 << 25)
+#define SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_USER_PAUSE_AND_WAIT (1 << 26)
 
 #if (__INTEL_GENERATION__ >= 14)
 typedef struct TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 {
-	uint32_t LoadIWKeyExiting : 1;
-	uint32_t EnableHLAT : 1;
-	uint32_t EPTPageWritingControl : 1;
-	uint32_t GuestPagingVerification : 1;
-	uint32_t IPITranslation : 1;
-	uint32_t Reserved : 27;
+	uint32_t LoadIWKeyExiting : 1; // 0
+	uint32_t EnableHLAT : 1; // 1
+	uint32_t EPTPageWritingControl : 1; // 2
+	uint32_t GuestPagingVerification : 1; // 3
+	uint32_t IPITranslation : 1; // 4
+	uint32_t Virtualize_IA32_SPEC_CTRL : 1; // 5
+	uint32_t Reserved : 26; // 6 - 31
 };
 #endif
 
@@ -1364,54 +1346,32 @@ typedef struct PASID_TRANSLATIONS
 	uint64_t HighPasidDirectoryPhysicalAddress;
 };
 
-/*
-Lower: 11011111101101101100000000000000
-Upper: 11111111111101111111110000000000
-*/
-#if (__INTEL_GENERATION__ >= 14)
 typedef struct PRIMARY_VM_EXIT_CONTROLS
 {
-	uint32_t Reserved1 : 2;
-	uint32_t SaveDebugControls : 1;
-	uint32_t Reserved2 : 6;
-	uint32_t HostAddressSpaceSize : 1;
-	uint32_t Reserved3 : 2;
-	uint32_t Load_IA32_PERF_GLOBAL_CTRL : 1;
-	uint32_t Reserved4 : 2;
-	uint32_t AcknowledgeInterruptOnExit : 1;
-	uint32_t Reserved5 : 2;
-	uint32_t Save_IA32_PAT : 1;
-	uint32_t Load_IA32_PAT : 1;
-	uint32_t Save_IA32_EFER : 1;
-	uint32_t Load_IA32_EFER : 1;
-	uint32_t SaveVMXpreemptionTimerValue : 1;
-	uint32_t Clear_IA32_BNDCFGS : 1;
-	uint32_t ConcealVMXFromProcessorTrace : 1;
-	uint32_t Clear_IA32_RTIT_CTL : 1;
-	uint32_t Clear_IA32_LBR_CTL : 1;
-	uint32_t Clear_UINV : 1;
-	uint32_t Load_CET_State : 1;
-	uint32_t Load_PKRS : 1;
-	uint32_t Save_IA32_PERF_GLOBAL_CTL : 1;
-	uint32_t ActivateSecondaryControls : 1;
+	uint32_t Reserved1 : 2; // 0-1
+	uint32_t SaveDebugControls : 1; // 2
+	uint32_t Reserved2 : 6; // 3-8
+	uint32_t HostAddressSpaceSize : 1; // 9
+	uint32_t Reserved3 : 2; // 10-11
+	uint32_t Load_IA32_PERF_GLOBAL_CTRL : 1; // 12
+	uint32_t Reserved4 : 2; // 13-14
+	uint32_t AcknowledgeInterruptOnExit : 1; // 15
+	uint32_t Reserved5 : 2; // 16-17
+	uint32_t Save_IA32_PAT : 1; // 18
+	uint32_t Load_IA32_PAT : 1; // 19
+	uint32_t Save_IA32_EFER : 1; // 20
+	uint32_t Load_IA32_EFER : 1; // 21
+	uint32_t SaveVMXpreemptionTimerValue : 1; // 22
+	uint32_t Clear_IA32_BNDCFGS : 1; // 23
+	uint32_t ConcealVMXFromProcessorTrace : 1;  // 24
+	uint32_t Clear_IA32_RTIT_CTL : 1; // 25
+	uint32_t Clear_IA32_LBR_CTL : 1; // 26
+	uint32_t Clear_UINV : 1; // 27
+	uint32_t Load_CET_State : 1; // 28
+	uint32_t Load_PKRS : 1; // 29
+	uint32_t Save_IA32_PERF_GLOBAL_CTL : 1; // 30
+	uint32_t ActivateSecondaryControls : 1; // 31
 };
-#else
-typedef struct PRIMARY_VM_EXIT_CONTROLS
-{
-	uint32_t Reserved1 : 2;
-	uint32_t SaveDebugControls : 1;
-	uint32_t Reserved2 : 6;
-	uint32_t HostAddressSpaceSize : 1;
-	uint32_t Reserved3 : 5;
-	uint32_t AcknowledgeInterruptOnExit : 1;
-	uint32_t Reserved4 : 2;
-	uint32_t Save_IA32_PAT : 1;
-	uint32_t Load_IA32_PAT : 1;
-	uint32_t Save_IA32_EFER : 1;
-	uint32_t Load_IA32_EFER : 1;
-	uint32_t Reserved5 : 10;
-};
-#endif
 
 typedef struct SECONDARY_VM_EXIT_CONTROLS
 {
@@ -1425,44 +1385,27 @@ typedef struct MSR_ENTRY
 	uint64_t MSRData;
 };
 
-/*
-Lower: 11011111100010000000000000000000
-Upper: 11111111110010110000000000000000
-*/
-#if (__INTEL_GENERATION__ >= 14)
 typedef struct VM_ENTRY_CONTROLS
 {
-	uint32_t Reserved1 : 2;
-	uint32_t LoadDebugControls : 1;
-	uint32_t Reserved2 : 6;
-	uint32_t EntryToSMM : 1;
-	uint32_t DeactivateDualMonitorTreatment : 1;
-	uint32_t Reserved3 : 1;
-	uint32_t Load_IA32_PERF_GLOBAL_CTRL : 1;
-	uint32_t Load_IA32_PAT : 1;
-	uint32_t Load_IA32_EFER : 1;
-	uint32_t Load_IA32_BNDCFGS : 1;
-	uint32_t ConcealVMXFromProcessorTrace : 1;
-	uint32_t Load_RTIT_CTL : 1;
-	uint32_t Load_UINV : 1;
-	uint32_t Load_CET_State : 1;
-	uint32_t Load_Guest_IA32_LBR_CTL : 1;
-	uint32_t Load_PKRS : 1;
-	uint32_t Reserved4 : 10;
+	uint32_t Reserved1 : 2; // 0-1
+	uint32_t LoadDbgControls : 1; // 2
+	uint32_t Reserved2 : 6; // 3-8
+	uint32_t IA32eGuestMode : 1; // 9
+	uint32_t EntryToSMM : 1; // 10
+	uint32_t DeactivateDualMonitorTreatment : 1; // 11
+	uint32_t Reserved3 : 1; // 12
+	uint32_t Load_IA32_PERF_GLOBAL_CTRL : 1; // 13
+	uint32_t Load_IA32_PAT : 1; // 14
+	uint32_t Load_IA32_EFER : 1; // 15
+	uint32_t Load_IA32_BNDCFGS : 1; // 16
+	uint32_t ConcealVMXFromProcessorTrace : 1; // 17
+	uint32_t Load_IA32_RTIT_CTRL : 1; // 18
+	uint32_t Load_UINV : 1; // 19
+	uint32_t Load_CET_State : 1; // 20
+	uint32_t Load_Guest_IA32_LBR_CTL : 1; // 21
+	uint32_t Load_IA32_PKRS : 1; // 22
+	uint32_t Reserved4 : 9; // 23-31
 };
-#else
-typedef struct VM_ENTRY_CONTROLS
-{
-	uint32_t Reserved1 : 2;
-	uint32_t LoadDebugControls : 1;
-	uint32_t Reserved2 : 6;
-	uint32_t EntryToSMM : 1;
-	uint32_t Reserved3 : 4;
-	uint32_t Load_IA32_EFER : 1;
-	uint32_t Load_IA32_BNDCFGS : 1;
-	uint32_t Reserved4 : 16;
-};
-#endif
 
 typedef struct VM_ENTRY_INTERRUPTION_INFORMATION_FIELD
 {
