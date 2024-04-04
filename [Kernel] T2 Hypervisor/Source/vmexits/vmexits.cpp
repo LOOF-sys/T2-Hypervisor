@@ -9,7 +9,7 @@ namespace vmexits
 	{
 		if (!ASM_SUCCESS(__vmx_vmresume()))
 		{
-			DbgPrintEx(0, 0, "vmresume failed\n");
+			KernelPrint("vmresume failed\n");
 			return;
 		}
 	}

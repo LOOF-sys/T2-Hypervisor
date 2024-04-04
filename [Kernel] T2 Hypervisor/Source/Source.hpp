@@ -5,7 +5,6 @@
 #include <wdm.h>
 #include <intrin.h>
 
-#define TEST_LM 1
 #define TEST_MODE 1
 #define ArraySize(array) (sizeof(array) / sizeof(array[0]))
 #define PAGE_SIZE 0x1000
@@ -342,9 +341,9 @@
 #define MSR_IA32_VMX_CR4_FIXED1 0x489
 
 #if (TEST_MODE)
-#define DbgPrintEx DbgPrintEx
+#define KernelPrint(...) DbgPrintEx(0, 0, __VA_ARGS__)
 #else
-#define DbgPrintEx()
+#define KernelPrint()
 #endif
 
 // when using these as specifiers for bits, they will take the full size of the type and use the specified bits only in it, so its important to use the right type as the size and not incorrect types
@@ -427,47 +426,47 @@ namespace std
 		ostream() {};
 		ostream operator<<(LPCSTR String)
 		{
-			DbgPrintEx(0, 0, String);
+			KernelPrint(String);
 			return *this;
 		}
 		ostream operator<<(uint64_t Number)
 		{
-			DbgPrintEx(0, 0, "%llu", Number);
+			KernelPrint("%llu", Number);
 			return *this;
 		}
 		ostream operator<<(uint32_t Number)
 		{
-			DbgPrintEx(0, 0, "%lu", Number);
+			KernelPrint("%lu", Number);
 			return *this;
 		}
 		ostream operator<<(int Number)
 		{
-			DbgPrintEx(0, 0, "%i", Number);
+			KernelPrint("%i", Number);
 			return *this;
 		}
 		ostream operator<<(bool Value)
 		{
-			DbgPrintEx(0, 0, (Value ? "true" : "false"));
+			KernelPrint((Value ? "true" : "false"));
 			return *this;
 		}
 		ostream operator<<(double Number)
 		{
-			DbgPrintEx(0, 0, "%.6f", Number);
+			KernelPrint("%.6f", Number);
 			return *this;
 		}
 		ostream operator<<(char Char)
 		{
-			DbgPrintEx(0, 0, "%c", Char);
+			KernelPrint("%c", Char);
 			return *this;
 		}
 		ostream operator<<(PVOID Pointer)
 		{
-			DbgPrintEx(0, 0, "%p", Pointer);
+			KernelPrint("%p", Pointer);
 			return *this;
 		}
 		ostream operator<<(nl_specifier)
 		{
-			DbgPrintEx(0, 0, "\n");
+			KernelPrint("\n");
 			return *this;
 		}
 	};

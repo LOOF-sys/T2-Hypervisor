@@ -63,7 +63,7 @@ namespace Functions
 	{
 		if (!GlobalPoolsTable)
 		{
-			DbgPrintEx(0, 0, "[WARNING]: FORGETTING TO INITALIZE THE GLOBAL MEMORY TABLES, NON-RELIABLE AUTO INITALIZATION HAS SAVED YOU FROM BSOD\n");
+			KernelPrint("[WARNING]: FORGETTING TO INITALIZE THE GLOBAL MEMORY TABLES, NON-RELIABLE AUTO INITALIZATION HAS SAVED YOU FROM BSOD\n");
 			InitalizeGlobalMemoryTables();
 		}
 		GlobalPoolsTable[GlobalPoolsTableIndex++] = VirtualAddress;
@@ -73,7 +73,7 @@ namespace Functions
 	{
 		if (!GlobalContiguousMemoryTable)
 		{
-			DbgPrintEx(0, 0, "[WARNING]: FORGETTING TO INITALIZE THE GLOBAL MEMORY TABLES, NON-RELIABLE AUTO INITALIZATION HAS SAVED YOU FROM BSOD\n");
+			KernelPrint("[WARNING]: FORGETTING TO INITALIZE THE GLOBAL MEMORY TABLES, NON-RELIABLE AUTO INITALIZATION HAS SAVED YOU FROM BSOD\n");
 			InitalizeGlobalMemoryTables();
 		}
 		while (Allocating) {}
@@ -243,11 +243,11 @@ namespace Functions
 		uint32_t Upper = UPPER_QWORD(MSR); // controls all to be set to one
 		BitSpecificInt32 LowerBits = Lower;
 		BitSpecificInt32 UpperBits = Upper;
-		DbgPrintEx(0, 0, "MSR 0x%08x\nLower: ", MSRCode);
-		for (uint8_t i = 0; i < 32; i++) DbgPrintEx(0, 0, "%lu", LowerBits[i]);
-		DbgPrintEx(0, 0, "\nUpper: ");
-		for (uint8_t i = 0; i < 32; i++) DbgPrintEx(0, 0, "%lu", UpperBits[i]);
-		DbgPrintEx(0, 0, "\n");
+		KernelPrint("MSR 0x%08x\nLower: ", MSRCode);
+		for (uint8_t i = 0; i < 32; i++) KernelPrint("%lu", LowerBits[i]);
+		KernelPrint("\nUpper: ");
+		for (uint8_t i = 0; i < 32; i++) KernelPrint("%lu", UpperBits[i]);
+		KernelPrint("\n");
 	}
 
 	/* old method that doesnt work anymore
@@ -329,11 +329,11 @@ namespace Functions
 			IDT = (PDESCRIPTOR_TABLE_REGISTER)AllocateMemory(NonPagedPool, sizeof(DESCRIPTOR_TABLE_REGISTER));
 			if (!IDT)
 			{
-				DbgPrintEx(0, 0, "Failed to get IDT [1]\n");
+				KernelPrint("Failed to get IDT [1]\n");
 				return;
 			}
 			getidt(IDT);
-			DbgPrintEx(0, 0, "IDT Info: {\n     BaseAddress: %p\n     Limit: %ul\n}\n", (PVOID)IDT->BaseAddress, (uint32_t)IDT->Limit);
+			KernelPrint("IDT Info: {\n     BaseAddress: %p\n     Limit: %ul\n}\n", (PVOID)IDT->BaseAddress, (uint32_t)IDT->Limit);
 		}
 
 		getidt(IDT);
@@ -346,11 +346,11 @@ namespace Functions
 			IDT = (PDESCRIPTOR_TABLE_REGISTER)AllocateMemory(NonPagedPool, sizeof(DESCRIPTOR_TABLE_REGISTER));
 			if (!IDT)
 			{
-				DbgPrintEx(0, 0, "Failed to get IDT [1]\n");
+				KernelPrint("Failed to get IDT [1]\n");
 				return;
 			}
 			getidt(IDT);
-			DbgPrintEx(0, 0, "IDT Info: {\n     BaseAddress: %p\n     Limit: %ul\n}\n", (PVOID)IDT->BaseAddress, (uint32_t)IDT->Limit);
+			KernelPrint("IDT Info: {\n     BaseAddress: %p\n     Limit: %ul\n}\n", (PVOID)IDT->BaseAddress, (uint32_t)IDT->Limit);
 			ExitThread(0);
 			return;
 		}
@@ -468,16 +468,16 @@ namespace Functions
 		EXIT_REASON ExitReason = {};
 
 		uint8_t ErrorCode = __vmx_vmread(VMX_EXITINFORMATION_EXIT_REASON, (size_t*)&ExitReason);
-		if (!ASM_SUCCESS(ErrorCode)) DbgPrintEx(0, 0, "(1) vmread failed %lu\n", ErrorCode);
+		if (!ASM_SUCCESS(ErrorCode)) KernelPrint("(1) vmread failed %lu\n", ErrorCode);
 
 		ErrorCode = __vmx_vmread(VMX_GUESTSTATE_RIP, (size_t*)&RIP);
-		if (!ASM_SUCCESS(ErrorCode)) DbgPrintEx(0, 0, "(2) vmread failed %lu\n", ErrorCode);
+		if (!ASM_SUCCESS(ErrorCode)) KernelPrint("(2) vmread failed %lu\n", ErrorCode);
 
 		ErrorCode = __vmx_vmread(VMX_EXITINFORMATION_INSTRUCTION_ERROR, (size_t*)&InstructionErrorField);
-		if (!ASM_SUCCESS(ErrorCode)) DbgPrintEx(0, 0, "(3) vmread failed %lu\n", ErrorCode);
+		if (!ASM_SUCCESS(ErrorCode)) KernelPrint("(3) vmread failed %lu\n", ErrorCode);
 		 
-		DbgPrintEx(0, 0, "RIP: %p, Vmcs Revision Id: %lu, Instruction Error Code: %lu\n", (PVOID)RIP, Vmcs->RevisionId, InstructionErrorField);
-		DbgPrintEx(0, 0, "VM-Exit Reason: %lu, Vmcs Entry Failed: %lu\n", (ExitReason.BasicExitReason & 0xff), (ExitReason.VmEntryFailure & 1));
+		KernelPrint("RIP: %p, Vmcs Revision Id: %lu, Instruction Error Code: %lu\n", (PVOID)RIP, Vmcs->RevisionId, InstructionErrorField);
+		KernelPrint("VM-Exit Reason: %lu, Vmcs Entry Failed: %lu\n", (ExitReason.BasicExitReason & 0xff), (ExitReason.VmEntryFailure & 1));
 	}
 	/* Vmx Functions End */
 }

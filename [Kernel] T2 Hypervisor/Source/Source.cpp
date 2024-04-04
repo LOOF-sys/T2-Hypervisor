@@ -17,7 +17,7 @@ unsigned char __dbg_vmwrite(size_t Field, size_t FieldValue)
 	{
 		size_t Error = 0;
 		__vmx_vmread(VMX_EXITINFORMATION_INSTRUCTION_ERROR, &Error);
-		DbgPrintEx(0, 0, "Error: %llu, Field: 0x%08x\n", Error, Field);
+		KernelPrint("Error: %llu, Field: 0x%08x\n", Error, Field);
 	}
 	return 0;
 }
@@ -33,7 +33,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	int Code = enable_vmx(VmxPointerTableEntry.VMXONReference);
 	if (!ASM_SUCCESS(Code))
 	{
-		DbgPrintEx(0, 0, "Vmx could not be enabled with error code: %i\n", Code);
+		KernelPrint("Vmx could not be enabled with error code: %i\n", Code);
 		return HV_VMX_COULDNT_BE_ENABLED;
 	}
 
@@ -75,11 +75,11 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
-	DbgPrintEx(0, 0, "Pin Processor Controls: %lu\n", PinBasedVmExecutionControls);
-	DbgPrintEx(0, 0, "Primary Processor Controls: %lu\n", PrimaryProcessorBasedVmExecutionControls);
-	DbgPrintEx(0, 0, "Secondary Processor Controls: %lu\n", SecondaryProcessorBasedVmExecutionControls);
-	DbgPrintEx(0, 0, "Primary Vm Exit Controls: %lu\n", PrimaryVmExitControls);
-	DbgPrintEx(0, 0, "Vm Entry Controls: %lu\n", VmEntryControls);
+	KernelPrint("Pin Processor Controls: %lu\n", PinBasedVmExecutionControls);
+	KernelPrint("Primary Processor Controls: %lu\n", PrimaryProcessorBasedVmExecutionControls);
+	KernelPrint("Secondary Processor Controls: %lu\n", SecondaryProcessorBasedVmExecutionControls);
+	KernelPrint("Primary Vm Exit Controls: %lu\n", PrimaryVmExitControls);
+	KernelPrint("Vm Entry Controls: %lu\n", VmEntryControls);
 
 	PrimaryProcessorBasedVmExecutionControls.CR3LoadExiting = true; // required
 	PrimaryProcessorBasedVmExecutionControls.CR3StoreExiting = true; // required
@@ -89,7 +89,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
 	if (!ASM_SUCCESS(VmcsCode))
 	{
-		DbgPrintEx(0, 0, "Failed to set the VMCS with code %llu\n", VmcsCode);
+		KernelPrint("Failed to set the VMCS with code %llu\n", VmcsCode);
 		__vmx_off();
 		return HV_FAILED_TO_SET_VMCS;
 	}
@@ -185,7 +185,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();
-	if (!ErrorCode) DbgPrintEx(0, 0, "Failure occured with error code (post-launch checks)\n"); else DbgPrintEx(0, 0, "Failure occured with no error code (pre-launch checks\n");
+	if (!ErrorCode) KernelPrint("Failure occured with error code (post-launch checks)\n"); else KernelPrint("Failure occured with no error code (pre-launch checks\n");
 	CheckVmcsFailureReason((PVM_CONTROL_STRUCTURE)VmxPointerTableEntry.VMCS);
 	__vmx_off();
 	return HV_VMX_ENTRY_FAILED;
@@ -196,7 +196,7 @@ void MainFunction(PVOID Args)
 	disable_interrupts();
 	if (!InitalizeGlobalMemoryTables())
 	{
-		DbgPrintEx(0, 0, "Memory Tables could not be created\n");
+		KernelPrint("Memory Tables could not be created\n");
 		enable_interrupts();
 		ExitThread(0);
 		return;
@@ -204,7 +204,7 @@ void MainFunction(PVOID Args)
 
 	if (!InitalizeApicIdTable())
 	{
-		DbgPrintEx(0, 0, "APIC Id Table could not be created\n");
+		KernelPrint("APIC Id Table could not be created\n");
 		DeallocateAllDriverMemory();
 		enable_interrupts();
 		ExitThread(0);
@@ -213,24 +213,12 @@ void MainFunction(PVOID Args)
 
 	if (!SetupVmxPointerTable())
 	{
-		DbgPrintEx(0, 0, "Vmx Pointer Table could not be created\n");
+		KernelPrint("Vmx Pointer Table could not be created\n");
 		DeallocateAllDriverMemory();
 		enable_interrupts();
 		ExitThread(0);
 		return;
 	}
-
-	/*
-	if (!(get_xapic_id() % 2) && ObtainLock(&DebugLock))
-	{
-		AnalyzeControls32(MSR_IA32_VMX_TRUE_PINBASED_CTLS);
-		AnalyzeControls32(MSR_IA32_VMX_TRUE_PROCBASED_CTLS);
-		AnalyzeControls32(MSR_IA32_VMX_PROCBASED_CTLS2);
-		AnalyzeControls32(MSR_IA32_VMX_TRUE_EXIT_CTLS);
-		AnalyzeControls32(MSR_IA32_VMX_TRUE_ENTRY_CTLS);
-		ReleaseSpinLock(&DebugLock);
-	}
-	*/
 
 	/* Processor supports x2Apic mode and is an xApic processor (32 bit apic id) */
 	// First IPI to send out is to retrieve all APIC Ids
@@ -238,7 +226,7 @@ void MainFunction(PVOID Args)
 	uint64_t ErrorCode = 0;
 	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)IpiSetupVmx, NULL) != 0)
 	{
-		DbgPrintEx(0, 0, "Could not setup APIC linkage %llu\n", ErrorCode);
+		KernelPrint("Could not setup APIC linkage %llu\n", ErrorCode);
 		DeallocateAllDriverMemory();
 		ExitThread(0);
 		return;
@@ -253,7 +241,7 @@ void MainFunction(PVOID Args)
 		DETAILED_MEMORY VmcsDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0, { true, AT_PHYSICAL, 0x1000 });
 		if (!VmcsDetailedMemory.PhysicalAddress || !VmcsDetailedMemory.VirtualAddress || !VmcsDetailedMemory.AlignedVirtualAddr)
 		{
-			DbgPrintEx(0, 0, "Failed to create VMX entry [1], aborting process\n");
+			KernelPrint("Failed to create VMX entry [1], aborting process\n");
 			DeallocateAllDriverMemory();
 			enable_interrupts();
 			ExitThread(0);
@@ -265,7 +253,7 @@ void MainFunction(PVOID Args)
 		DETAILED_MEMORY VmxOnDetailedMemory = AllocateContiguousAlignedMemory(0x1000, 0, { true, AT_PHYSICAL, 0x1000 });
 		if (!VmxOnDetailedMemory.PhysicalAddress || !VmxOnDetailedMemory.VirtualAddress || !VmxOnDetailedMemory.AlignedVirtualAddr)
 		{
-			DbgPrintEx(0, 0, "Failed to create VMX entry [2], aborting process\n");
+			KernelPrint("Failed to create VMX entry [2], aborting process\n");
 			DeallocateAllDriverMemory();
 			enable_interrupts();
 			ExitThread(0);
@@ -280,7 +268,7 @@ void MainFunction(PVOID Args)
 		DETAILED_MEMORY HostStackPointer = AllocateAlignedMemory(NonPagedPool, 0x10000);
 		if (!HostStackPointer.VirtualAddress || !HostStackPointer.AlignedVirtualAddr)
 		{
-			DbgPrintEx(0, 0, "Failed to create Host Stack Pointer, aborting process\n");
+			KernelPrint("Failed to create Host Stack Pointer, aborting process\n");
 			DeallocateAllDriverMemory();
 			enable_interrupts();
 			ExitThread(0);
@@ -294,30 +282,40 @@ void MainFunction(PVOID Args)
 	enable_interrupts();
 	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)ipi_entry, NULL) != 0)
 	{
-		DbgPrintEx(0, 0, "Could not virtualize the processor with code: %llu\n", ErrorCode);
+		KernelPrint("Could not virtualize the processor with code: %llu\n", ErrorCode);
 		DeallocateAllDriverMemory();
 		ExitThread(0);
 		return;
 	}
 
-	DbgPrintEx(0, 0, "This should never be reached\n");
+	KernelPrint("This should never be reached\n");
 	ExitThread(0);
 	return;
 }
 
-void DriverUnload(PDRIVER_OBJECT DriverObject) { DbgPrintEx(0, 0, "Driver unloaded\n"); }
+void DriverUnload(PDRIVER_OBJECT DriverObject) { KernelPrint("Driver unloaded\n"); }
 // first 2 parameters will be ignored as this driver is going to be manual mapped
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
 	if (DriverObject) DriverObject->DriverUnload = DriverUnload;
+
+	/*
+	uint64_t VmxBasic = readvmxbasic();
+	KernelPrint("Vmx Basic: %llu\n", VmxBasic);
+	AnalyzeControls32(MSR_IA32_VMX_TRUE_PINBASED_CTLS);
+	AnalyzeControls32(MSR_IA32_VMX_TRUE_PROCBASED_CTLS);
+	AnalyzeControls32(MSR_IA32_VMX_PROCBASED_CTLS2);
+	AnalyzeControls32(MSR_IA32_VMX_TRUE_EXIT_CTLS);
 	AnalyzeControls32(MSR_IA32_VMX_TRUE_ENTRY_CTLS);
-	AnalyzeControls32(MSR_IA32_VMX_ENTRY_CTLS);
+	return;
+	*/
+
 	NTSTATUS Code = 0;
 	if (!NT_SUCCESS(Code = CreateThread(&Thread, MainFunction, NULL)))
 	{
-		DbgPrintEx(0, 0, "Driver Entry failed with code: 0x%08x\n", Code);
+		KernelPrint("Driver Entry failed with code: 0x%08x\n", Code);
 		return 0;
 	}
-	DbgPrintEx(0, 0, "Driver Entry Successful\n");
+	KernelPrint("Driver Entry Successful\n");
 	return 0;
 }
