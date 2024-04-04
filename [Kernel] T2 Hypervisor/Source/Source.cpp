@@ -75,15 +75,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
-	KernelPrint("Pin Processor Controls: %lu\n", PinBasedVmExecutionControls);
-	KernelPrint("Primary Processor Controls: %lu\n", PrimaryProcessorBasedVmExecutionControls);
-	KernelPrint("Secondary Processor Controls: %lu\n", SecondaryProcessorBasedVmExecutionControls);
-	KernelPrint("Primary Vm Exit Controls: %lu\n", PrimaryVmExitControls);
-	KernelPrint("Vm Entry Controls: %lu\n", VmEntryControls);
-
-	PrimaryProcessorBasedVmExecutionControls.CR3LoadExiting = true; // required
-	PrimaryProcessorBasedVmExecutionControls.CR3StoreExiting = true; // required
-	PrimaryProcessorBasedVmExecutionControls.HLTExiting = true;
+	// required
+	PrimaryVmExitControls.HostAddressSpaceSize = true;
 
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
