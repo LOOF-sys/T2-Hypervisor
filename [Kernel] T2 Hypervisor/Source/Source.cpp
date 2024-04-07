@@ -49,6 +49,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	DESCRIPTOR_TABLE_REGISTER GDTR = {};
 	getgdt(&GDTR);
 
+	// get all segment registers and sanitize there selectors according to intel's docs
 	GDT_SEGMENT_REGISTER CS = GetSegmentRegister(__readcs());
 	GDT_SEGMENT_REGISTER SS = GetSegmentRegister(__readss());
 	GDT_SEGMENT_REGISTER DS = GetSegmentRegister(__readds());
@@ -56,6 +57,13 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	GDT_SEGMENT_REGISTER FS = GetSegmentRegister(__readfs());
 	GDT_SEGMENT_REGISTER GS = GetSegmentRegister(__readgs());
 	GDT_SEGMENT_REGISTER TR = GetSegmentRegister(__readtr()); // LDTR not included because the LDT is not used
+	SanitizeSelectorForVmx(&CS.Selector);
+	SanitizeSelectorForVmx(&SS.Selector);
+	SanitizeSelectorForVmx(&DS.Selector);
+	SanitizeSelectorForVmx(&ES.Selector);
+	SanitizeSelectorForVmx(&FS.Selector);
+	SanitizeSelectorForVmx(&GS.Selector);
+	SanitizeSelectorForVmx(&TR.Selector);
 
 	// all used structures in the vmcs
 	PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls = {};
@@ -65,19 +73,19 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	VM_ENTRY_CONTROLS VmEntryControls = {};
 	INTERRUPTIBILITY_STATE InterruptabilityState = {};
 
+	// set all reserved bits of the controls fields
 	uint64_t VmxBasicBit55 = readvmxbasic();
 	VmxBasicBit55 = (VmxBasicBit55 & IA32_VMX_BASIC_BIT55) != 0;
-
-	// set all reserved bits of the controls fields (recommended be done after all controls are set to remove invalid ones
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
 	AutoSetupVMCSField32(MSR_IA32_VMX_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
 	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
-	// required
+	// required cause indicates the cpu is x64
 	PrimaryVmExitControls.HostAddressSpaceSize = true;
 
+	// setup VMCS in memory for usage
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
 	if (!ASM_SUCCESS(VmcsCode))
@@ -154,9 +162,9 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_EFER, __readmsr(MSR_IA32_EFER));
 
 	// host state
-	__vmx_vmwrite(VMX_HOSTSTATE_CR0, __readcr0());
+	__vmx_vmwrite(VMX_HOSTSTATE_CR0, ControlRegisterSetReservedBits(__readcr0(), MSR_IA32_VMX_CR0_FIXED0, MSR_IA32_VMX_CR0_FIXED1));
 	__vmx_vmwrite(VMX_HOSTSTATE_CR3, __readcr3());
-	__vmx_vmwrite(VMX_HOSTSTATE_CR4, __readcr4());
+	__vmx_vmwrite(VMX_HOSTSTATE_CR4, ControlRegisterSetReservedBits(__readcr4(), MSR_IA32_VMX_CR4_FIXED0, MSR_IA32_VMX_CR4_FIXED1));
 	__vmx_vmwrite(VMX_HOSTSTATE_RIP, (size_t)vmexits::VmExitHandler);
 	__vmx_vmwrite(VMX_HOSTSTATE_RSP, (size_t)VmxPointerTableEntry.RSP);
 	__vmx_vmwrite(VMX_HOSTSTATE_CS_SELECTOR, ReferenceAsNewType<size_t>(&CS.Selector));
@@ -175,6 +183,10 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATE_IA32_SYSENTER_ESP, __readmsr(MSR_IA32_SYSENTER_ESP));
 	__vmx_vmwrite(VMX_HOSTSTATE_IA32_SYSENTER_EIP, __readmsr(MSR_IA32_SYSENTER_EIP));
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
+	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_EFER, __readmsr(MSR_IA32_EFER));
+	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PERF_GLOBAL_CTRL, __readmsr(MSR_IA32_PERF_GLOBAL_CTRL));
+	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
+	__vmx_vmwrite(VMX_HOSTSTATE_IA32_S_CET, __readmsr(MSR_IA32_S_CET));
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();

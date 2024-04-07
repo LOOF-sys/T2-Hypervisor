@@ -40,6 +40,8 @@
 
 // processor type
 #define __INTEL_GENERATION__ 11
+// defines whether the hypervisor is running under vmware (1/0)
+#define __VMWARE_PROCESSOR__ 0
 
 /* vmx encodings */
 #define VMX_TYPE_FULLTYPE 0
@@ -283,10 +285,8 @@
 #define MSR_IA32_VMX_BASIC 0x480
 #define MSR_IA32_SYSENTER_ESP 0x175
 #define MSR_IA32_SYSENTER_EIP 0x176
-#if (__INTEL_GENERATION__ >= 14)
 #define MSR_IA32_S_CET 0x6A2
 #define MSR_IA32_INTERRUPT_SSP_TABLE_ADDR 0x6A8
-#endif
 #define MSR_IA32_SYSENTER_CS 0x174
 #define MSR_IA32_DEBUGCTL 0x1D9
 #define MSR_IA32_PAT 0x277
@@ -296,6 +296,8 @@
 #define MSR_IA32_RTIT_CTL 0x570
 #define MSR_IA32_LBR_CTL 0x14CE
 #define MSR_IA32_PKRS 0x6E1
+#define MSR_IA32_FS_BASE 0xC0000100
+#define MSR_IA32_GS_BASE 0xC0000101
 // Pin Based Vm Execution Controls
 #define MSR_IA32_VMX_TRUE_PINBASED_CTLS 0x48D
 #define MSR_IA32_VMX_PINBASED_CTLS 0x481

@@ -76,6 +76,7 @@ namespace Functions
 	void AutoSetupVMCSField64(uint32_t MSRCode, uint64_t* Field);
 	void AnalyzeControls32(uint64_t MSR);
 	uint64_t ControlRegisterSetReservedBits(uint64_t ControlRegister, uint64_t MSR0, uint64_t MSR1);
+	void SanitizeSelectorForVmx(SEGMENT_SELECTOR* Selector);
 	template <typename WantedType, typename TargetType>
 	__forceinline WantedType ReferenceAsNewType(TargetType PointerToData)
 	{

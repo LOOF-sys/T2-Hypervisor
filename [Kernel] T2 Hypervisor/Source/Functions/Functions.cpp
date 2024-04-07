@@ -424,9 +424,15 @@ namespace Functions
 		AccessRights.Granularity = Descriptor->Granularity;
 		AccessRights.DescriptorType = Descriptor->DescriptorType;
 		AccessRights.SegmentType = (Descriptor->Type | Descriptor->Accessed | Descriptor->SegmentType);
-		//AccessRights.Usable = 0; wtf is this flag?
+		AccessRights.Usable = 1; // wtf is this flag?
 		SegmentRegister.AccessRights = AccessRights;
 		return SegmentRegister;
+	}
+
+	void SanitizeSelectorForVmx(SEGMENT_SELECTOR* Selector)
+	{
+		Selector->CPL = 0;
+		Selector->TableIndicator = 0;
 	}
 
 	PSEGMENT_DESCRIPTOR GetSegmentDescriptor(SEGMENT_SELECTOR Selector)
@@ -438,6 +444,8 @@ namespace Functions
 		auto Descriptor = (!Selector.Selector ? (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR)&((void**)LDT.BaseAddress)[Selector.Selector]);
 		return Descriptor;
 	}
+
+
 
 	/* Vmx Functions Begin */
 	bool SetupVmxPointerTable()
