@@ -1,6 +1,7 @@
 #include "Source.hpp"
-#include "Functions/Functions.hpp"
-#include "vmexits/vmexits.hpp"
+#include "Functions.hpp"
+#include "vmexits.hpp"
+
 using namespace Functions;
 HANDLE Thread = {};
 
@@ -84,6 +85,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 
 	// required cause indicates the cpu is x64
 	PrimaryVmExitControls.HostAddressSpaceSize = true;
+
+
 
 	// setup VMCS in memory for usage
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id

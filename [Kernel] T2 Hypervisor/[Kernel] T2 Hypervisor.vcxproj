@@ -121,17 +121,17 @@
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Functions\Functions.cpp" />
-    <ClCompile Include="Source\Source.cpp" />
-    <ClCompile Include="Source\vmexits\vmexits.cpp" />
+    <ClCompile Include="functions.cpp" />
+    <ClCompile Include="source.cpp" />
+    <ClCompile Include="vmexits.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Functions\Functions.hpp" />
-    <ClInclude Include="Source\Source.hpp" />
-    <ClInclude Include="Source\vmexits\vmexits.hpp" />
+    <ClInclude Include="functions.hpp" />
+    <ClInclude Include="source.hpp" />
+    <ClInclude Include="vmexits.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <MASM Include="Source\SourceAsm.asm" />
+    <MASM Include="source_asm.asm" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
