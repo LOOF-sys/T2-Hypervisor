@@ -1,5 +1,5 @@
-#include "Source.hpp"
-#include "Functions.hpp"
+#include "source.hpp"
+#include "functions.hpp"
 #include "vmexits.hpp"
 
 using namespace Functions;
@@ -24,6 +24,11 @@ unsigned char __dbg_vmwrite(size_t Field, size_t FieldValue)
 }
 
 //#define __vmx_vmwrite(Field, FieldValue) __dbg_vmwrite(Field, FieldValue)
+
+void PrintAndCrash()
+{
+	KernelPrint("Hi]\n");
+}
 
 // use all allocated pages and enter vmx
 KSPIN_LOCK DebugLock = false;
@@ -77,16 +82,17 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	// set all reserved bits of the controls fields
 	uint64_t VmxBasicBit55 = readvmxbasic();
 	VmxBasicBit55 = (VmxBasicBit55 & IA32_VMX_BASIC_BIT55) != 0;
-	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
-	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField32(MSR_IA32_VMX_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
-	AutoSetupVMCSField32(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
+	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
+	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField(MSR_IA32_VMX_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
+	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
+	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
 
-	// required cause indicates the cpu is x64
-	PrimaryVmExitControls.HostAddressSpaceSize = true;
-
-
+	// setup cpu controls
+	PrimaryVmExitControls.HostAddressSpaceSize = true; // required cause indicates the cpu is x64
+	PrimaryProcessorBasedVmExecutionControls.UseMSRBitmaps = __USE_MSR_BITMAPS__; // msrs spoofing
+	if (ControlIsValid32(SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNRESTRICTED_GUEST, MSR_IA32_VMX_PROCBASED_CTLS2)) SecondaryProcessorBasedVmExecutionControls.UnrestrictedGuest = true;
+	if (ControlIsValid32(VM_ENTRY_CONTROLS_DEACTIVATE_DUAL_MONITOR_TREATMENT, VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS)) VmEntryControls.DeactivateDualMonitorTreatment = false;
 
 	// setup VMCS in memory for usage
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
@@ -112,6 +118,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_CONTROLS_CR3_TARGET_VALUE_0, __readcr3());
 
 	// Guest State
+	__vmx_vmwrite(VMX_GUESTSTATE_ACTIVITY_STATE, 0);
 	__vmx_vmwrite(VMX_GUESTSTATE_CR0, __readcr0());
 	__vmx_vmwrite(VMX_GUESTSTATE_CR3, __readcr3());
 	__vmx_vmwrite(VMX_GUESTSTATE_CR4, __readcr4());
@@ -124,7 +131,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATE_TR_BASE, TR.BaseAddress);
 	__vmx_vmwrite(VMX_GUESTSTATE_GDTR_BASE, GDTR.BaseAddress);
 	__vmx_vmwrite(VMX_GUESTSTATE_IDTR_BASE, IDTR.BaseAddress);
-	__vmx_vmwrite(VMX_GUESTSTATE_DR7, __readdr(7));
+	__vmx_vmwrite(VMX_GUESTSTATE_DR7, 0x400);
 	__vmx_vmwrite(VMX_GUESTSTATE_RSP, RSP);
 	__vmx_vmwrite(VMX_GUESTSTATE_RIP, (size_t)return_routine);
 	__vmx_vmwrite(VMX_GUESTSTATE_RFLAGS, __readeflags());
@@ -163,6 +170,10 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_DEBUGCTL, __readmsr(MSR_IA32_DEBUGCTL));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
 	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_EFER, __readmsr(MSR_IA32_EFER));
+	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_DEBUGCTL, __readmsr(MSR_IA32_DEBUGCTL));
+	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_PERF_GLOBAL_CTRL, __readmsr(MSR_IA32_PERF_GLOBAL_CTRL));
+	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_BNDCFGS, __readmsr(MSR_IA32_BNDCFGS));
+	__vmx_vmwrite(VMX_GUESTSTATEF_IA32_RTIT_CTL, __readmsr(MSR_IA32_RTIT_CTL));
 
 	// host state
 	__vmx_vmwrite(VMX_HOSTSTATE_CR0, ControlRegisterSetReservedBits(__readcr0(), MSR_IA32_VMX_CR0_FIXED0, MSR_IA32_VMX_CR0_FIXED1));
@@ -188,8 +199,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PAT, __readmsr(MSR_IA32_PAT));
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_EFER, __readmsr(MSR_IA32_EFER));
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PERF_GLOBAL_CTRL, __readmsr(MSR_IA32_PERF_GLOBAL_CTRL));
-	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PKRS, __readmsr(MSR_IA32_PKRS));
-	__vmx_vmwrite(VMX_HOSTSTATE_IA32_S_CET, __readmsr(MSR_IA32_S_CET));
 
 	// if we pass this then hypervisor failed
 	bool ErrorCode = start_vm();
@@ -290,7 +299,7 @@ void MainFunction(PVOID Args)
 	enable_interrupts();
 	if (ErrorCode = KeIpiGenericCall((PKIPI_BROADCAST_WORKER)ipi_entry, NULL) != 0)
 	{
-		KernelPrint("Could not virtualize the processor with code: %llu\n", ErrorCode);
+		//KernelPrint("Could not virtualize the processor with code: %llu\n", ErrorCode);
 		DeallocateAllDriverMemory();
 		ExitThread(0);
 		return;

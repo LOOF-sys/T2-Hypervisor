@@ -5,7 +5,7 @@
 #include <wdm.h>
 
 #if (!defined CPP_COMPATABILITY)
-#include "..\Source.hpp"
+#include "source.hpp"
 #endif
 
 #define ExitThread(Code) PsTerminateSystemThread(Code);
@@ -72,11 +72,13 @@ namespace Functions
 	void AddToVmxPointerTable(VMX_POINTER_TABLE_ENTRY Entry);
 	VMX_POINTER_TABLE_ENTRY GetVmxPointerTableEntry(uint32_t ApicId);
 	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs);
-	void AutoSetupVMCSField32(uint32_t MSRCode, uint32_t* Field);
-	void AutoSetupVMCSField64(uint32_t MSRCode, uint64_t* Field);
-	void AnalyzeControls32(uint64_t MSR);
+	void AutoSetupVMCSField(uint32_t MSRCode, uint32_t* Field);
+	void AutoSetupVMCSField(uint32_t MSRCode, uint64_t* Field);
+	bool ControlIsValid32(uint32_t Field, uint64_t MSRCode);
+	void AnalyzeControls32(uint64_t MSRCode, bool PrintAsNormal = false);
 	uint64_t ControlRegisterSetReservedBits(uint64_t ControlRegister, uint64_t MSR0, uint64_t MSR1);
 	void SanitizeSelectorForVmx(SEGMENT_SELECTOR* Selector);
+	void FullVmxDump();
 	template <typename WantedType, typename TargetType>
 	__forceinline WantedType ReferenceAsNewType(TargetType PointerToData)
 	{

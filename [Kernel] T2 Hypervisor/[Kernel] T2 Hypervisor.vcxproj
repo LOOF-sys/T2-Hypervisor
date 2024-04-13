@@ -121,13 +121,19 @@
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ept.cpp" />
     <ClCompile Include="functions.cpp" />
+    <ClCompile Include="msrs.cpp" />
     <ClCompile Include="source.cpp" />
+    <ClCompile Include="vdebugger.cpp" />
     <ClCompile Include="vmexits.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ept.hpp" />
     <ClInclude Include="functions.hpp" />
+    <ClInclude Include="msrs.hpp" />
     <ClInclude Include="source.hpp" />
+    <ClInclude Include="vdebugger.hpp" />
     <ClInclude Include="vmexits.hpp" />
   </ItemGroup>
   <ItemGroup>

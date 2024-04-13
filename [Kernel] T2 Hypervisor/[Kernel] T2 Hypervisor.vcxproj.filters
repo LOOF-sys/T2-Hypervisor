@@ -10,6 +10,15 @@
     <Filter Include="source\vmexits">
       <UniqueIdentifier>{e902ea00-d35f-4439-a98e-b7c5864254eb}</UniqueIdentifier>
     </Filter>
+    <Filter Include="source\vmexits\ept">
+      <UniqueIdentifier>{07aa080b-676a-47e3-b3ed-58541f7d95be}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\vmexits\msrs">
+      <UniqueIdentifier>{a381b3db-2d9d-4148-b839-d1d6ece87114}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\vmexits\debugger">
+      <UniqueIdentifier>{33f5bd41-bd68-4f1a-80cd-01d02f05ca96}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="source.cpp">
@@ -21,6 +30,15 @@
     <ClCompile Include="vmexits.cpp">
       <Filter>source\vmexits</Filter>
     </ClCompile>
+    <ClCompile Include="ept.cpp">
+      <Filter>source\vmexits\ept</Filter>
+    </ClCompile>
+    <ClCompile Include="msrs.cpp">
+      <Filter>source\vmexits\msrs</Filter>
+    </ClCompile>
+    <ClCompile Include="vdebugger.cpp">
+      <Filter>source\vmexits\debugger</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source.hpp">
@@ -31,6 +49,15 @@
     </ClInclude>
     <ClInclude Include="vmexits.hpp">
       <Filter>source\vmexits</Filter>
+    </ClInclude>
+    <ClInclude Include="ept.hpp">
+      <Filter>source\vmexits\ept</Filter>
+    </ClInclude>
+    <ClInclude Include="msrs.hpp">
+      <Filter>source\vmexits\msrs</Filter>
+    </ClInclude>
+    <ClInclude Include="vdebugger.hpp">
+      <Filter>source\vmexits\debugger</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

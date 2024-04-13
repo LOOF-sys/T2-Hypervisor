@@ -1,4 +1,4 @@
-#include "..\Source.hpp"
+#include "source.hpp"
 
 #define DriverDirectory(drivername) "\\SystemRoot\\System32\\drivers\\"##drivername
 #define DriverDirectoryA(drivername) "\\SystemRoot\\System32\\drivers\\"##drivername
@@ -236,7 +236,7 @@ namespace Functions
 		return (PVOID)MmGetPhysicalAddress(VirtualAddress).QuadPart;
 	}
 
-	void AnalyzeControls32(uint64_t MSRCode)
+	void AnalyzeControls32(uint64_t MSRCode, bool PrintAsNormal = false)
 	{
 		uint64_t MSR = __readmsr(MSRCode);
 		uint32_t Lower = LOWER_QWORD(MSR); // controls all to be set to zero
@@ -244,9 +244,9 @@ namespace Functions
 		BitSpecificInt32 LowerBits = Lower;
 		BitSpecificInt32 UpperBits = Upper;
 		KernelPrint("MSR 0x%08x\nLower: ", MSRCode);
-		for (uint8_t i = 0; i < 32; i++) KernelPrint("%lu", LowerBits[i]);
+		if (!PrintAsNormal) for (uint8_t i = 0; i < 32; i++) KernelPrint("%lu", LowerBits[i]); else KernelPrint("%lu", Lower);
 		KernelPrint("\nUpper: ");
-		for (uint8_t i = 0; i < 32; i++) KernelPrint("%lu", UpperBits[i]);
+		if (!PrintAsNormal) for (uint8_t i = 0; i < 32; i++) KernelPrint("%lu", UpperBits[i]); else KernelPrint("%lu", Upper);
 		KernelPrint("\n");
 	}
 
@@ -267,13 +267,21 @@ namespace Functions
 	}
 	*/
 
-	void AutoSetupVMCSField64(uint32_t MSRCode, uint64_t* Field)
+	bool ControlIsValid32(uint32_t Field, uint64_t MSRCode)
+	{
+		uint64_t MSR = __readmsr(MSRCode);
+		uint32_t Lower = LOWER_QWORD(MSR);
+		uint32_t Upper = UPPER_QWORD(MSR);
+		return (!(Lower | Field) && (Upper | Field));
+	}
+
+	void AutoSetupVMCSField(uint32_t MSRCode, uint64_t* Field)
 	{
 		uint32_t ReturnValue = __readmsr(MSRCode);
 		memcpy(Field, &ReturnValue, sizeof(ReturnValue));
 	}
 
-	void AutoSetupVMCSField32(uint32_t MSRCode, uint32_t* Field)
+	void AutoSetupVMCSField(uint32_t MSRCode, uint32_t* Field)
 	{
 		uint64_t BitIndicators = __readmsr(MSRCode);
 		uint32_t Upper = UPPER_QWORD(BitIndicators);
@@ -424,7 +432,6 @@ namespace Functions
 		AccessRights.Granularity = Descriptor->Granularity;
 		AccessRights.DescriptorType = Descriptor->DescriptorType;
 		AccessRights.SegmentType = (Descriptor->Type | Descriptor->Accessed | Descriptor->SegmentType);
-		AccessRights.Usable = 1; // wtf is this flag?
 		SegmentRegister.AccessRights = AccessRights;
 		return SegmentRegister;
 	}
@@ -444,8 +451,6 @@ namespace Functions
 		auto Descriptor = (!Selector.Selector ? (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR)&((void**)LDT.BaseAddress)[Selector.Selector]);
 		return Descriptor;
 	}
-
-
 
 	/* Vmx Functions Begin */
 	bool SetupVmxPointerTable()
@@ -467,6 +472,211 @@ namespace Functions
 	VMX_POINTER_TABLE_ENTRY GetVmxPointerTableEntry(uint32_t ApicId)
 	{
 		for (uint64_t i = 0; i < VmxPointerTableIdx; i++) if (VmxPointerTable[i].ApicId == ApicId) return VmxPointerTable[i];
+	}
+
+	// crashes for some reason (test on vm)
+	void FullVmxDump()
+	{
+		uint64_t* Value = (uint64_t*)AllocateMemory(NonPagedPool, 8);
+		KernelPrint("Guest State:\n");
+		__vmx_vmread(VMX_GUESTSTATE_CR0, Value);
+		KernelPrint("CR0: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_CR3, Value);
+		KernelPrint("CR3: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_CR4, Value);
+		KernelPrint("CR4: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_CS_BASE, Value);
+		KernelPrint("CS Base: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_SS_BASE, Value);
+		KernelPrint("SS Base: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_DS_BASE, Value);
+		KernelPrint("DS Base: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_ES_BASE, Value);
+		KernelPrint("ES BAse: % llu\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_FS_BASE, Value);
+		KernelPrint("FS Base: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_GS_BASE, Value);
+		KernelPrint("GS Base: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_TR_BASE, Value);
+		KernelPrint("TR Base: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_GDTR_BASE, Value);
+		KernelPrint("GDTR Base: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_IDTR_BASE, Value);
+		KernelPrint("IDTR Base: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_DR7, Value);
+		KernelPrint("DR7: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_RSP, Value);
+		KernelPrint("RSP: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_RIP, Value);
+		KernelPrint("RIP: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_RFLAGS, Value);
+		KernelPrint("RFLAGS: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_IA32_SYSENTER_ESP, Value);
+		KernelPrint("IA32_SYSENTER_ESP: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_IA32_SYSENTER_EIP, Value);
+		KernelPrint("IA32_SYSENTER_EIP: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_ES_LIMIT, Value);
+		KernelPrint("ES Limit: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_CS_LIMIT, Value);
+		KernelPrint("CS Limit: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_SS_LIMIT, Value);
+		KernelPrint("SS Limit: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_DS_LIMIT, Value);
+		KernelPrint("DS Limit: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_FS_LIMIT, Value);
+		KernelPrint("FS Limit: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_GS_LIMIT, Value);
+		KernelPrint("GS Limit: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_LDTR_LIMIT, Value); // windows doesnt use LDTR
+		KernelPrint("LDTR Limit: % llu\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_TR_LIMIT, Value);
+		KernelPrint("TR Limit: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_GDTR_LIMIT, Value);
+		KernelPrint("GDTR Limit: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_IDTR_LIMIT, Value);
+		KernelPrint("IDTR Limit: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_ES_ACCESS_RIGHTS, Value);
+		KernelPrint("ES Access Rights: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, Value);
+		KernelPrint("CS Access Rights: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_SS_ACCESS_RIGHTS, Value);
+		KernelPrint("SS Access Rights: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_DS_ACCESS_RIGHTS, Value);
+		KernelPrint("DS Access Rights: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_FS_ACCESS_RIGHTS, Value);
+		KernelPrint("FS Access Rights: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_GS_ACCESS_RIGHTS, Value);
+		KernelPrint("GS Access Rights: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_LDTR_ACCESS_RIGHTS, Value);
+		KernelPrint("LDTR Access Rights: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_TR_ACCESS_RIGHTS, Value);
+		KernelPrint("TR Access Rights: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_INTERRUPTIBILITY_STATE, Value);
+		KernelPrint("Interruptability State: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_SMBASE, Value);
+		KernelPrint("SMBASE: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_IA32_SYSENTER_CS, Value);
+		KernelPrint("IA32_SYSENTER_CS: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_VMCS_LINK_POINTER, Value);
+		KernelPrint("VMCS_LINK_POINTER: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_ES_SELECTOR, Value);
+		KernelPrint("ES Selector: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_CS_SELECTOR, Value);
+		KernelPrint("CS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_SS_SELECTOR, Value);
+		KernelPrint("SS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_DS_SELECTOR, Value);
+		KernelPrint("DS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_FS_SELECTOR, Value);
+		KernelPrint("FS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_GS_SELECTOR, Value);
+		KernelPrint("GS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_LDTR_SELECTOR, Value);
+		KernelPrint("LDTR Selector: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATE_TR_SELECTOR, Value);
+		KernelPrint("TR Selector: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_IA32_DEBUGCTL, Value);
+		KernelPrint("IA32_DEBUGCTL: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_IA32_PAT, Value);
+		KernelPrint("IA32_PAT: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_IA32_EFER, Value);
+		KernelPrint("IA32_EFER: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_IA32_DEBUGCTL, Value);
+		KernelPrint("IA32_DEBUGCTL: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_IA32_PERF_GLOBAL_CTRL, Value);
+		KernelPrint("IA32_PERF_GLOBAL_CTRL: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_IA32_BNDCFGS, Value);
+		KernelPrint("IA32_BNDCFGS: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_IA32_RTIT_CTL, Value);
+		KernelPrint("IA32_RTIT_CTL: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_IA32_LBR_CTL, Value);
+		KernelPrint("IA32_LBR_CTL: %p\n", *Value);
+		__vmx_vmread(VMX_GUESTSTATEF_IA32_PKRS, Value);
+		KernelPrint("IA32_PKRS: %p\n", *Value);
+
+		KernelPrint("\nHost State:\n");
+		__vmx_vmread(VMX_HOSTSTATE_CR0, Value);
+		KernelPrint("CR0: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_CR3, Value);
+		KernelPrint("CR3: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_CR4, Value);
+		KernelPrint("CR4: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_RIP, Value);
+		KernelPrint("RIP: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_RSP, Value);
+		KernelPrint("RSP: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_CS_SELECTOR, Value);
+		KernelPrint("CS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_SS_SELECTOR, Value);
+		KernelPrint("SS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_DS_SELECTOR, Value);
+		KernelPrint("DS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_ES_SELECTOR, Value);
+		KernelPrint("ES Selector: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_FS_SELECTOR, Value);
+		KernelPrint("FS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_GS_SELECTOR, Value);
+		KernelPrint("GS Selector: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_TR_SELECTOR, Value);
+		KernelPrint("TR Selector: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_FS_BASE, Value);
+		KernelPrint("FS Base: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_GS_BASE, Value);
+		KernelPrint("GS Base: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_TR_BASE, Value);
+		KernelPrint("TR Base: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_GDTR_BASE, Value);
+		KernelPrint("GDTR Base: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_IDTR_BASE, Value);
+		KernelPrint("IDTR Base: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_IA32_SYSENTER_CS, Value);
+		KernelPrint("IA32_SYSENTER_CS: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_IA32_SYSENTER_ESP, Value);
+		KernelPrint("IA32_SYSENTER_ESP: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_IA32_SYSENTER_EIP, Value);
+		KernelPrint("IA32_SYSENTER_EIP: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATEF_IA32_PAT, Value);
+		KernelPrint("IA32_PAT: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATEF_IA32_EFER, Value);
+		KernelPrint("IA32_EFER: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATEF_IA32_PERF_GLOBAL_CTRL, Value);
+		KernelPrint("IA32_PERF_GLOBAL_CTRL: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATEF_IA32_PKRS, Value);
+		KernelPrint("IA32_PKRS: %p\n", *Value);
+		__vmx_vmread(VMX_HOSTSTATE_IA32_S_CET, Value);
+		KernelPrint("IA32_S_CET: %p\n", *Value);
+
+		KernelPrint("\nControl Fields:\n");
+		__vmx_vmread(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, Value);
+		KernelPrint("PIN_BASED_VM_EXECUTION_CONTROLS: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, Value);
+		KernelPrint("PRIMARY_BASED_VM_EXECUTION_CONTROLS: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, Value);
+		KernelPrint("SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_PRIMARY_VM_EXIT_CONTROLS, Value);
+		KernelPrint("PRIMARY_VM_EXIT_CONTROLS: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_VM_ENTRY_CONTROLS, Value);
+		KernelPrint("VM_ENTRY_CONTROLS: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_CR0_READSHADOW, Value);
+		KernelPrint("CR0_READSHADOW: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_CR4_READSHADOW, Value);
+		KernelPrint("CR4_READSHADOW: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_CR0_GH_MASK, Value);
+		KernelPrint("CR0_GH_MASK: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_CR4_GH_MASK, Value);
+		KernelPrint("CR4_GH_MASK: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_CR3_TARGET_COUNT, Value);
+		KernelPrint("CR3_TARGET_COUNT: %p\n", *Value);
+		__vmx_vmread(VMX_CONTROLS_CR3_TARGET_VALUE_0, Value);
+		KernelPrint("CR3_TARGET_VALUE_0: %p\n", *Value);
+
+		uint64_t VmxBasic = readvmxbasic();
+		KernelPrint("\nVmx Basic: %p\n", VmxBasic);
+		AnalyzeControls32(MSR_IA32_VMX_TRUE_PINBASED_CTLS);
+		AnalyzeControls32(MSR_IA32_VMX_TRUE_PROCBASED_CTLS);
+		AnalyzeControls32(MSR_IA32_VMX_PROCBASED_CTLS2);
+		AnalyzeControls32(MSR_IA32_VMX_TRUE_EXIT_CTLS);
+		AnalyzeControls32(MSR_IA32_VMX_TRUE_ENTRY_CTLS);
 	}
 
 	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs)

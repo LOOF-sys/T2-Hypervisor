@@ -285,7 +285,6 @@
 #define MSR_IA32_VMX_BASIC 0x480
 #define MSR_IA32_SYSENTER_ESP 0x175
 #define MSR_IA32_SYSENTER_EIP 0x176
-#define MSR_IA32_S_CET 0x6A2
 #define MSR_IA32_INTERRUPT_SSP_TABLE_ADDR 0x6A8
 #define MSR_IA32_SYSENTER_CS 0x174
 #define MSR_IA32_DEBUGCTL 0x1D9
@@ -294,8 +293,11 @@
 #define MSR_IA32_PERF_GLOBAL_CTRL 0x38F
 #define MSR_IA32_BNDCFGS 0xD90
 #define MSR_IA32_RTIT_CTL 0x570
+#if (__INTEL_GENERATION__ >= 14)
+#define MSR_IA32_S_CET 0x6A2
 #define MSR_IA32_LBR_CTL 0x14CE
 #define MSR_IA32_PKRS 0x6E1
+#endif
 #define MSR_IA32_FS_BASE 0xC0000100
 #define MSR_IA32_GS_BASE 0xC0000101
 // Pin Based Vm Execution Controls
@@ -1046,7 +1048,7 @@ typedef struct ACCESS_RIGHTS
 	uint32_t CodeSegmentTypeFlag : 1; // (reserved unless its a code segment) (L) 1 = 64 bit instructions | 0 = 32 bit instructions
 	uint32_t Big : 1; // (D) default operation size (1 = 32 bit | 0 = 16 bit) / (B) this flag when used by the SS register indicates the size of the stack pointer (1 = 32 bit | 0 = 16 bit) and can change what register the SP is in based on the size, when the segment is an expand down segment the B flag indicates the maximum address that can be reached (1 = 2^32 | 0 = 2^16) (both of these different definitions of the B flag can be employed at once)
 	uint32_t Granularity : 1; // defines whether Segment Limit defines the Amount of Bytes or Amount of Pages
-	uint32_t Usable : 1; // 0 = usable | 1 = unusable (no idea wtf this would be for)
+	uint32_t Unusable : 1; // 0 = usable | 1 = unusable (no idea wtf this would be for)
 	uint32_t Reserved2 : 15;
 };
 
@@ -1140,6 +1142,8 @@ typedef struct PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 #define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_USE_IO_BITMAPS (1 << 25)
 #define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_MONITOR_TRAP_FLAG (1 << 27)
 #define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_USE_MSR_BITMAPS (1 << 28)
+#define __LOG_ALL_MSRS__ 0
+#define __USE_MSR_BITMAPS__ 1
 #define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_MONITOR_EXITING (1 << 29)
 #define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_PAUSE_EXITING (1 << 30)
 #define PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_SECONDARY_CONTROLS (1 << 31)
