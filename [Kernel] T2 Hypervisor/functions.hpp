@@ -45,6 +45,7 @@ namespace Functions
 	extern "C" bool obtain_lock(PBYTE SpinLock);
 	extern "C" void enter_spin_wait(PBYTE SpinLock);
 	extern "C" uint64_t check_performance_monitoring_version();
+	extern "C" void emulate_vmlaunch(uint64_t RIP, uint64_t RSP);
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);

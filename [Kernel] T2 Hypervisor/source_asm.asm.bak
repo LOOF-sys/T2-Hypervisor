@@ -312,7 +312,6 @@ ret ; returns only if it failed, return value is the error code the cpu provided
 ipi_entry endp
 
 return_routine proc
-hlt
 xor rax, rax
 ret
 return_routine endp
@@ -323,5 +322,10 @@ cpuid
 and rax, 0FFh
 ret
 check_performance_monitoring_version endp
+
+emulate_vmlaunch proc ; jumps to return_routine
+mov rsp, rdx ; rsp
+jmp rcx ; rip
+emulate_vmlaunch endp
 
 end

@@ -305,13 +305,22 @@ enter_spin_wait endp
 
 ipi_entry proc
 mov rcx, rsp
-sub rsp, 8 ; preserve return address
+sub rsp, 32 ; preserve return address and registers
+; first [rsp] slot is taken by the function
+mov [rsp + 8], rbp
+mov [rsp + 16], rsi
+mov [rsp + 24], rdi
 call virtIpi
-add rsp, 8
+add rsp, 32
 ret ; returns only if it failed, return value is the error code the cpu provided for vmlaunch
 ipi_entry endp
 
 return_routine proc
+sub rsp, 32 ; repair stack and return
+mov rbp, [rsp + 8]
+mov rsi, [rsp + 16]
+mov rdi, [rsp + 24]
+add rsp, 32
 xor rax, rax
 ret
 return_routine endp
@@ -322,5 +331,10 @@ cpuid
 and rax, 0FFh
 ret
 check_performance_monitoring_version endp
+
+emulate_vmlaunch proc ; jumps to return_routine
+mov rsp, rdx ; rsp
+jmp rcx ; rip
+emulate_vmlaunch endp
 
 end

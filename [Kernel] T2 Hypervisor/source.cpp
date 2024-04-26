@@ -103,7 +103,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 		__vmx_off();
 		return HV_FAILED_TO_SET_VMCS;
 	}
-
+		
 	// Controls Fields
 	__vmx_vmwrite(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PinBasedVmExecutionControls));
 	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryProcessorBasedVmExecutionControls));
@@ -126,8 +126,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_GUESTSTATE_SS_BASE, SS.BaseAddress);
 	__vmx_vmwrite(VMX_GUESTSTATE_DS_BASE, DS.BaseAddress);
 	__vmx_vmwrite(VMX_GUESTSTATE_ES_BASE, ES.BaseAddress);
-	__vmx_vmwrite(VMX_GUESTSTATE_FS_BASE, FS.BaseAddress);
-	__vmx_vmwrite(VMX_GUESTSTATE_GS_BASE, GS.BaseAddress);
+	__vmx_vmwrite(VMX_GUESTSTATE_FS_BASE, __readmsr(MSR_IA32_FS_BASE));
+	__vmx_vmwrite(VMX_GUESTSTATE_GS_BASE, __readmsr(MSR_IA32_GS_BASE));
 	__vmx_vmwrite(VMX_GUESTSTATE_TR_BASE, TR.BaseAddress);
 	__vmx_vmwrite(VMX_GUESTSTATE_GDTR_BASE, GDTR.BaseAddress);
 	__vmx_vmwrite(VMX_GUESTSTATE_IDTR_BASE, IDTR.BaseAddress);
@@ -188,8 +188,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATE_FS_SELECTOR, ReferenceAsNewType<size_t>(&FS.Selector));
 	__vmx_vmwrite(VMX_HOSTSTATE_GS_SELECTOR, ReferenceAsNewType<size_t>(&GS.Selector));
 	__vmx_vmwrite(VMX_HOSTSTATE_TR_SELECTOR, ReferenceAsNewType<size_t>(&TR.Selector));
-	__vmx_vmwrite(VMX_HOSTSTATE_FS_BASE, FS.BaseAddress);
-	__vmx_vmwrite(VMX_HOSTSTATE_GS_BASE, GS.BaseAddress);
+	__vmx_vmwrite(VMX_HOSTSTATE_FS_BASE, __readmsr(MSR_IA32_FS_BASE));
+	__vmx_vmwrite(VMX_HOSTSTATE_GS_BASE, __readmsr(MSR_IA32_GS_BASE));
 	__vmx_vmwrite(VMX_HOSTSTATE_TR_BASE, TR.BaseAddress);
 	__vmx_vmwrite(VMX_HOSTSTATE_GDTR_BASE, GDTR.BaseAddress);
 	__vmx_vmwrite(VMX_HOSTSTATE_IDTR_BASE, IDTR.BaseAddress);
@@ -305,7 +305,7 @@ void MainFunction(PVOID Args)
 		return;
 	}
 
-	KernelPrint("This should never be reached\n");
+	KernelPrint("Completed virtualization\n");
 	ExitThread(0);
 	return;
 }
