@@ -19,6 +19,12 @@
     <Filter Include="source\vmexits\debugger">
       <UniqueIdentifier>{33f5bd41-bd68-4f1a-80cd-01d02f05ca96}</UniqueIdentifier>
     </Filter>
+    <Filter Include="source\kernel">
+      <UniqueIdentifier>{4a4ce270-66f5-4274-8906-f5905dfbecc1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\kernel\debugger">
+      <UniqueIdentifier>{54046aee-2d6c-49ff-982f-9737190e93f0}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="source.cpp">
@@ -39,6 +45,9 @@
     <ClCompile Include="vdebugger.cpp">
       <Filter>source\vmexits\debugger</Filter>
     </ClCompile>
+    <ClCompile Include="kdebugger.cpp">
+      <Filter>source\kernel\debugger</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source.hpp">
@@ -58,6 +67,9 @@
     </ClInclude>
     <ClInclude Include="vdebugger.hpp">
       <Filter>source\vmexits\debugger</Filter>
+    </ClInclude>
+    <ClInclude Include="kdebugger.hpp">
+      <Filter>source\kernel\debugger</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

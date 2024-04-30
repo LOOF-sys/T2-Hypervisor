@@ -124,12 +124,14 @@
   <ItemGroup>
     <ClCompile Include="ept.cpp" />
     <ClCompile Include="functions.cpp" />
+    <ClCompile Include="kdebugger.cpp" />
     <ClCompile Include="msrs.cpp" />
     <ClCompile Include="source.cpp" />
     <ClCompile Include="vdebugger.cpp" />
     <ClCompile Include="vmexits.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="kdebugger.hpp" />
     <ClInclude Include="ept.hpp" />
     <ClInclude Include="functions.hpp" />
     <ClInclude Include="msrs.hpp" />
