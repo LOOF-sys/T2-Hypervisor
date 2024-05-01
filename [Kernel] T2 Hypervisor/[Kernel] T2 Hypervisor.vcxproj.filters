@@ -25,6 +25,9 @@
     <Filter Include="source\kernel\debugger">
       <UniqueIdentifier>{54046aee-2d6c-49ff-982f-9737190e93f0}</UniqueIdentifier>
     </Filter>
+    <Filter Include="source\vmexits\exceptions">
+      <UniqueIdentifier>{c3fd50a1-89f8-49b6-a657-a354a6b60b29}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="source.cpp">
@@ -48,6 +51,9 @@
     <ClCompile Include="kdebugger.cpp">
       <Filter>source\kernel\debugger</Filter>
     </ClCompile>
+    <ClCompile Include="vexceptions.cpp">
+      <Filter>source\vmexits\exceptions</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source.hpp">
@@ -70,6 +76,9 @@
     </ClInclude>
     <ClInclude Include="kdebugger.hpp">
       <Filter>source\kernel\debugger</Filter>
+    </ClInclude>
+    <ClInclude Include="vexceptions.hpp">
+      <Filter>source\vmexits\exceptions</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

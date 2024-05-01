@@ -322,7 +322,6 @@ mov rsi, [rsp + 16]
 mov rdi, [rsp + 24]
 add rsp, 32
 xor rax, rax
-int 3
 ret
 return_routine endp
 

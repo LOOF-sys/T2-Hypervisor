@@ -398,8 +398,8 @@ namespace Functions
 		DESCRIPTOR_TABLE_REGISTER LDT = {};
 		auto LDTDescriptor = (PLDT_DESCRIPTOR)&GDT[Selector];
 
-		uint64_t BaseAddress = (LDTDescriptor->BaseAddressLower24 | LDTDescriptor->BaseAddressUpper40);
-		uint64_t Limit = (LDTDescriptor->SegmentLimit | LDTDescriptor->SegementLimitUpper4);
+		uint64_t BaseAddress = (LDTDescriptor->BaseAddressLower24 | (LDTDescriptor->BaseAddressUpper40 << 24));
+		uint64_t Limit = (LDTDescriptor->SegmentLimit | (LDTDescriptor->SegementLimitUpper4 << 16));
 		LDT.BaseAddress = BaseAddress;
 		LDT.Limit = Limit;
 		return LDT;
@@ -421,7 +421,7 @@ namespace Functions
 		GDT_SEGMENT_REGISTER SegmentRegister = {};
 		SegmentRegister.Selector = Selector;
 		SegmentRegister.BaseAddress = (uint64_t)Descriptor;
-		SegmentRegister.SegmentLimit = (Descriptor->SegementLimit | Descriptor->SegementLimitUpper4);
+		SegmentRegister.SegmentLimit = ((uint32_t)Descriptor->SegementLimit | (uint32_t)(Descriptor->SegementLimitUpper4 << 16));
 
 		ACCESS_RIGHTS AccessRights = {};
 		AccessRights.Available = Descriptor->Available;
@@ -431,7 +431,7 @@ namespace Functions
 		AccessRights.Big = Descriptor->OperationSize;
 		AccessRights.Granularity = Descriptor->Granularity;
 		AccessRights.DescriptorType = Descriptor->DescriptorType;
-		AccessRights.SegmentType = (Descriptor->Type | Descriptor->Accessed | Descriptor->SegmentType);
+		AccessRights.SegmentType = ((uint32_t)Descriptor->Accessed | (uint32_t)(Descriptor->Type << 1) | (uint32_t)(Descriptor->SegmentType << 3));
 		SegmentRegister.AccessRights = AccessRights;
 		return SegmentRegister;
 	}
@@ -447,7 +447,6 @@ namespace Functions
 		DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};
 		getgdt(&GDT);
 		LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector().Selector);
-
 		auto Descriptor = (!Selector.Selector ? (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR)&((void**)LDT.BaseAddress)[Selector.Selector]);
 		return Descriptor;
 	}
@@ -492,7 +491,7 @@ namespace Functions
 		__vmx_vmread(VMX_GUESTSTATE_DS_BASE, Value);
 		KernelPrint("DS Base: %p\n", *Value);
 		__vmx_vmread(VMX_GUESTSTATE_ES_BASE, Value);
-		KernelPrint("ES BAse: % llu\n", *Value);
+		KernelPrint("ES BAse: %p\n", *Value);
 		__vmx_vmread(VMX_GUESTSTATE_FS_BASE, Value);
 		KernelPrint("FS Base: %p\n", *Value);
 		__vmx_vmread(VMX_GUESTSTATE_GS_BASE, Value);
@@ -528,7 +527,7 @@ namespace Functions
 		__vmx_vmread(VMX_GUESTSTATE_GS_LIMIT, Value);
 		KernelPrint("GS Limit: %p\n", *Value);
 		__vmx_vmread(VMX_GUESTSTATE_LDTR_LIMIT, Value); // windows doesnt use LDTR
-		KernelPrint("LDTR Limit: % llu\n", *Value);
+		KernelPrint("LDTR Limit: %p\n", *Value);
 		__vmx_vmread(VMX_GUESTSTATE_TR_LIMIT, Value);
 		KernelPrint("TR Limit: %p\n", *Value);
 		__vmx_vmread(VMX_GUESTSTATE_GDTR_LIMIT, Value);

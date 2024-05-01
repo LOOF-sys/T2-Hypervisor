@@ -128,6 +128,7 @@
     <ClCompile Include="msrs.cpp" />
     <ClCompile Include="source.cpp" />
     <ClCompile Include="vdebugger.cpp" />
+    <ClCompile Include="vexceptions.cpp" />
     <ClCompile Include="vmexits.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -137,6 +138,7 @@
     <ClInclude Include="msrs.hpp" />
     <ClInclude Include="source.hpp" />
     <ClInclude Include="vdebugger.hpp" />
+    <ClInclude Include="vexceptions.hpp" />
     <ClInclude Include="vmexits.hpp" />
   </ItemGroup>
   <ItemGroup>

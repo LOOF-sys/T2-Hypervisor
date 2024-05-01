@@ -40,8 +40,6 @@
 
 // processor type
 #define __INTEL_GENERATION__ 11
-// defines whether the hypervisor is running under vmware (1/0)
-#define __VMWARE_PROCESSOR__ 0
 
 /* vmx encodings */
 #define VMX_TYPE_FULLTYPE 0

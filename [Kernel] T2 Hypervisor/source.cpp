@@ -78,6 +78,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	PRIMARY_VM_EXIT_CONTROLS PrimaryVmExitControls = {};
 	VM_ENTRY_CONTROLS VmEntryControls = {};
 	INTERRUPTIBILITY_STATE InterruptabilityState = {};
+	EXCEPTION_BITMAP ExceptionBitmap = {};
 
 	// set all reserved bits of the controls fields
 	uint64_t VmxBasicBit55 = readvmxbasic();
@@ -93,6 +94,8 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	PrimaryProcessorBasedVmExecutionControls.UseMSRBitmaps = __USE_MSR_BITMAPS__; // msrs spoofing
 	if (ControlIsValid32(SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNRESTRICTED_GUEST, MSR_IA32_VMX_PROCBASED_CTLS2)) SecondaryProcessorBasedVmExecutionControls.UnrestrictedGuest = true;
 	if (ControlIsValid32(VM_ENTRY_CONTROLS_DEACTIVATE_DUAL_MONITOR_TREATMENT, VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS)) VmEntryControls.DeactivateDualMonitorTreatment = false;
+	if (ControlIsValid32(PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_SECONDARY_CONTROLS, VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_TRUE_PROCBASED_CTLS)) PrimaryProcessorBasedVmExecutionControls.ActivateSecondaryControls = true;
+	memset(&ExceptionBitmap, 0xFF, sizeof(ExceptionBitmap)); // enable all exceptions
 
 	// setup VMCS in memory for usage
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
@@ -116,6 +119,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_CONTROLS_CR4_GH_MASK, ControlRegisterSetReservedBits(__readcr4(), MSR_IA32_VMX_CR4_FIXED0, MSR_IA32_VMX_CR4_FIXED1));
 	__vmx_vmwrite(VMX_CONTROLS_CR3_TARGET_COUNT, 1);
 	__vmx_vmwrite(VMX_CONTROLS_CR3_TARGET_VALUE_0, __readcr3());
+	__vmx_vmwrite(VMX_CONTROLS_EXCEPTION_BITMAP, ~(uint32_t)0);
 
 	// Guest State
 	__vmx_vmwrite(VMX_GUESTSTATE_ACTIVITY_STATE, 0);
@@ -200,7 +204,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_EFER, __readmsr(MSR_IA32_EFER));
 	__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PERF_GLOBAL_CTRL, __readmsr(MSR_IA32_PERF_GLOBAL_CTRL));
 
-	if (!get_xapic_id()) FullVmxDump();
 	// if we pass this then hypervisor failed, problems debugging this because the hypervisor will not provide enough debug info from crashes (likely an invalid return instruction using a nullptr causing the page fault so try and check)
 	bool ErrorCode = start_vm();
 	if (!ErrorCode) KernelPrint("Failure occured with error code (post-launch checks)\n"); else KernelPrint("Failure occured with no error code (pre-launch checks\n");
