@@ -37,6 +37,7 @@
 #define InitalizeVmOperandEncodingField(Field, accessType, index, fieldType, fieldWidth) Field.AccessType = accessType; Field.Index = index; Field.FieldType = fieldType; Field.FieldWidth = fieldWidth
 #define USING_STDCOUT std::ostream std_cout; std::nl_specifier std_endl
 #define APIC_ID_TABLE_SIZE 0xff
+#define IGNORE_C6011(pointer) if (!pointer);
 
 // processor type
 #define __INTEL_GENERATION__ 11
@@ -455,6 +456,12 @@ namespace std
 		}
 	};
 }
+
+typedef enum CONTROL_FIELDS_TYPE
+{
+	CFT_DEBUGMODE, // nothing
+	CFT_BASIC_DEBUGGER, // EPT & debugger
+};
 
 typedef enum _SYSTEM_INFORMATION_CLASS
 {
@@ -1236,28 +1243,28 @@ typedef struct TERITARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS
 
 typedef struct EXCEPTION_BITMAP
 {
-	uint32_t Vector0 : 1;
-	uint32_t Vector1 : 1;
-	uint32_t Vector2 : 1;
-	uint32_t Vector3 : 1;
-	uint32_t Vector4 : 1;
-	uint32_t Vector5 : 1;
-	uint32_t Vector6 : 1;
-	uint32_t Vector7 : 1;
-	uint32_t Vector8 : 1;
-	uint32_t Vector9 : 1;
-	uint32_t Vector10 : 1;
-	uint32_t Vector11 : 1;
-	uint32_t Vector12 : 1;
-	uint32_t Vector13 : 1;
-	uint32_t Vector14 : 1;
+	uint32_t DivideErrorException : 1; // vector 0
+	uint32_t DebugException : 1; // vector 1
+	uint32_t NonMaskableInterrupt : 1; // vector 2
+	uint32_t BreakpointException : 1; // vector 3
+	uint32_t OverflowException : 1; // vector 4
+	uint32_t BoundRangeExceededException : 1;  // vector 5
+	uint32_t InvalidOpcodeUDException : 1;  // vector 6
+	uint32_t DeviceNotAvailableException : 1; // vector 7
+	uint32_t DoubleFaultException : 1; // vector 8
+	uint32_t CoprocessorSegmentOverrun : 1; // vector 9
+	uint32_t InvaidTSSException : 1; // vector 10
+	uint32_t SegmentNotPreset : 1;  // vector 11
+	uint32_t StackFaultException : 1;  // vector 12
+	uint32_t GeneralProtectionException : 1; // vector 13
+	uint32_t PageFaultException : 1; // vector 14
 	uint32_t Vector15 : 1;
-	uint32_t Vector16 : 1;
-	uint32_t Vector17 : 1;
-	uint32_t Vector18 : 1;
-	uint32_t Vector19 : 1;
-	uint32_t Vector20 : 1;
-	uint32_t Vector21 : 1;
+	uint32_t x87FPUFloatingPointError : 1; // vector 16
+	uint32_t AlignmentCheckException : 1; // vector 17
+	uint32_t MachineCheckException : 1; // vector 18
+	uint32_t SIMDFloatingPointException : 1; // vector 19
+	uint32_t VirtualizationException : 1; // vector 20
+	uint32_t ControlProtectionException : 1; // vector 21
 	uint32_t Vector22 : 1;
 	uint32_t Vector23 : 1;
 	uint32_t Vector24 : 1;

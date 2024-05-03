@@ -325,6 +325,12 @@ xor rax, rax
 ret
 return_routine endp
 
+change_irql proc
+mov rax, cr8
+mov cr8, rcx
+ret
+change_irql endp
+
 check_performance_monitoring_version proc ; version = 1 for 11th gen cpu
 mov rax, 0Ah
 cpuid

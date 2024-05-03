@@ -130,6 +130,7 @@
     <ClCompile Include="vdebugger.cpp" />
     <ClCompile Include="vexceptions.cpp" />
     <ClCompile Include="vmexits.cpp" />
+    <ClCompile Include="vmx.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="kdebugger.hpp" />
@@ -140,6 +141,7 @@
     <ClInclude Include="vdebugger.hpp" />
     <ClInclude Include="vexceptions.hpp" />
     <ClInclude Include="vmexits.hpp" />
+    <ClInclude Include="vmx.hpp" />
   </ItemGroup>
   <ItemGroup>
     <MASM Include="source_asm.asm" />

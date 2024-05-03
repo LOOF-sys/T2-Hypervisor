@@ -10,7 +10,7 @@
 
 #define ExitThread(Code) PsTerminateSystemThread(Code);
 
-namespace Functions
+namespace functions
 {
 	// asm functions
 	extern "C" int __stdcall enable_vmx(PVOID VmxOnRegion);
@@ -46,6 +46,7 @@ namespace Functions
 	extern "C" void enter_spin_wait(PBYTE SpinLock);
 	extern "C" uint64_t check_performance_monitoring_version();
 	extern "C" void emulate_vmlaunch(uint64_t RIP, uint64_t RSP);
+	extern "C" uint64_t change_irql(uint64_t IRQL);
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);

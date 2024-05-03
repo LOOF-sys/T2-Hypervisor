@@ -7,25 +7,28 @@
     <Filter Include="source\functions">
       <UniqueIdentifier>{0e8abe59-dfca-4a90-80bc-43cec3822e50}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\vmexits">
-      <UniqueIdentifier>{e902ea00-d35f-4439-a98e-b7c5864254eb}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\vmexits\ept">
-      <UniqueIdentifier>{07aa080b-676a-47e3-b3ed-58541f7d95be}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\vmexits\msrs">
-      <UniqueIdentifier>{a381b3db-2d9d-4148-b839-d1d6ece87114}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\vmexits\debugger">
-      <UniqueIdentifier>{33f5bd41-bd68-4f1a-80cd-01d02f05ca96}</UniqueIdentifier>
-    </Filter>
     <Filter Include="source\kernel">
       <UniqueIdentifier>{4a4ce270-66f5-4274-8906-f5905dfbecc1}</UniqueIdentifier>
     </Filter>
     <Filter Include="source\kernel\debugger">
       <UniqueIdentifier>{54046aee-2d6c-49ff-982f-9737190e93f0}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\vmexits\exceptions">
+    <Filter Include="source\vmx">
+      <UniqueIdentifier>{44b35774-5235-4044-b5f7-59c8a78d64c6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\vmx\vmexits">
+      <UniqueIdentifier>{e902ea00-d35f-4439-a98e-b7c5864254eb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\vmx\vmexits\ept">
+      <UniqueIdentifier>{07aa080b-676a-47e3-b3ed-58541f7d95be}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\vmx\vmexits\msrs">
+      <UniqueIdentifier>{a381b3db-2d9d-4148-b839-d1d6ece87114}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\vmx\vmexits\debugger">
+      <UniqueIdentifier>{33f5bd41-bd68-4f1a-80cd-01d02f05ca96}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\vmx\vmexits\exceptions">
       <UniqueIdentifier>{c3fd50a1-89f8-49b6-a657-a354a6b60b29}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
@@ -37,22 +40,25 @@
       <Filter>source\functions</Filter>
     </ClCompile>
     <ClCompile Include="vmexits.cpp">
-      <Filter>source\vmexits</Filter>
+      <Filter>source\vmx\vmexits</Filter>
     </ClCompile>
     <ClCompile Include="ept.cpp">
-      <Filter>source\vmexits\ept</Filter>
+      <Filter>source\vmx\vmexits\ept</Filter>
     </ClCompile>
     <ClCompile Include="msrs.cpp">
-      <Filter>source\vmexits\msrs</Filter>
+      <Filter>source\vmx\vmexits\msrs</Filter>
     </ClCompile>
     <ClCompile Include="vdebugger.cpp">
-      <Filter>source\vmexits\debugger</Filter>
+      <Filter>source\vmx\vmexits\debugger</Filter>
     </ClCompile>
     <ClCompile Include="kdebugger.cpp">
       <Filter>source\kernel\debugger</Filter>
     </ClCompile>
     <ClCompile Include="vexceptions.cpp">
-      <Filter>source\vmexits\exceptions</Filter>
+      <Filter>source\vmx\vmexits\exceptions</Filter>
+    </ClCompile>
+    <ClCompile Include="vmx.cpp">
+      <Filter>source\vmx</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -63,22 +69,25 @@
       <Filter>source\functions</Filter>
     </ClInclude>
     <ClInclude Include="vmexits.hpp">
-      <Filter>source\vmexits</Filter>
+      <Filter>source\vmx\vmexits</Filter>
     </ClInclude>
     <ClInclude Include="ept.hpp">
-      <Filter>source\vmexits\ept</Filter>
+      <Filter>source\vmx\vmexits\ept</Filter>
     </ClInclude>
     <ClInclude Include="msrs.hpp">
-      <Filter>source\vmexits\msrs</Filter>
+      <Filter>source\vmx\vmexits\msrs</Filter>
     </ClInclude>
     <ClInclude Include="vdebugger.hpp">
-      <Filter>source\vmexits\debugger</Filter>
+      <Filter>source\vmx\vmexits\debugger</Filter>
     </ClInclude>
     <ClInclude Include="kdebugger.hpp">
       <Filter>source\kernel\debugger</Filter>
     </ClInclude>
     <ClInclude Include="vexceptions.hpp">
-      <Filter>source\vmexits\exceptions</Filter>
+      <Filter>source\vmx\vmexits\exceptions</Filter>
+    </ClInclude>
+    <ClInclude Include="vmx.hpp">
+      <Filter>source\vmx</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

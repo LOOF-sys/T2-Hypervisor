@@ -49,7 +49,7 @@ PVMX_POINTER_TABLE_ENTRY VmxPointerTable = {};
 uint64_t VmxPointerTableIdx = 0;
 KSPIN_LOCK VmxSpinLock = false;
 
-namespace Functions
+namespace functions
 {
 	bool InitalizeGlobalMemoryTables()
 	{
@@ -409,14 +409,15 @@ namespace Functions
 	{
 		DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};
 		getgdt(&GDT);
+		IGNORE_C6011(GDT.BaseAddress);
 		
 		PSEGMENT_DESCRIPTOR Descriptor = {};
 		if (!getldtselector().Selector) // LDT is disabled, therefore can only be in the gdt
 		{
-			LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector().Selector);
+			LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector().Selector); IGNORE_C6011(LDT.BaseAddress);
 			Descriptor = (!Selector.TableIndicator ? (PSEGMENT_DESCRIPTOR) & ((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR) & ((void**)LDT.BaseAddress)[Selector.Selector]);
 		}
-		Descriptor = (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector];
+		else Descriptor = (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector]; // GDT
 
 		GDT_SEGMENT_REGISTER SegmentRegister = {};
 		SegmentRegister.Selector = Selector;
@@ -476,7 +477,8 @@ namespace Functions
 	// crashes for some reason (test on vm)
 	void FullVmxDump()
 	{
-		uint64_t* Value = (uint64_t*)AllocateMemory(NonPagedPool, 8);
+		uint64_t StackVariable = 0;
+		uint64_t* Value = &StackVariable;//(uint64_t*)AllocateMemory(NonPagedPool, 8);
 		KernelPrint("Guest State:\n");
 		__vmx_vmread(VMX_GUESTSTATE_CR0, Value);
 		KernelPrint("CR0: %p\n", *Value);
