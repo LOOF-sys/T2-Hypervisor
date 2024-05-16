@@ -72,32 +72,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	SanitizeSelectorForVmx(&GS.Selector);
 	SanitizeSelectorForVmx(&TR.Selector);
 
-	// all used structures in the vmcs
-	PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls = {};
-	PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExecutionControls = {};
-	SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS SecondaryProcessorBasedVmExecutionControls = {};
-	PRIMARY_VM_EXIT_CONTROLS PrimaryVmExitControls = {};
-	VM_ENTRY_CONTROLS VmEntryControls = {};
-	INTERRUPTIBILITY_STATE InterruptabilityState = {};
-	EXCEPTION_BITMAP ExceptionBitmap = {};
-
-	// set all reserved bits of the controls fields
-	uint64_t VmxBasicBit55 = readvmxbasic();
-	VmxBasicBit55 = (VmxBasicBit55 & IA32_VMX_BASIC_BIT55) != 0;
-	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
-	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField(MSR_IA32_VMX_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
-	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
-	AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
-
-	// setup cpu controls
-	PrimaryVmExitControls.HostAddressSpaceSize = true; // required cause indicates the cpu is x64
-	PrimaryProcessorBasedVmExecutionControls.UseMSRBitmaps = __USE_MSR_BITMAPS__; // msrs spoofing
-	if (ControlIsValid32(SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNRESTRICTED_GUEST, MSR_IA32_VMX_PROCBASED_CTLS2)) SecondaryProcessorBasedVmExecutionControls.UnrestrictedGuest = true;
-	if (ControlIsValid32(VM_ENTRY_CONTROLS_DEACTIVATE_DUAL_MONITOR_TREATMENT, VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS)) VmEntryControls.DeactivateDualMonitorTreatment = false;
-	if (ControlIsValid32(PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_SECONDARY_CONTROLS, VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_TRUE_PROCBASED_CTLS)) PrimaryProcessorBasedVmExecutionControls.ActivateSecondaryControls = true;
-	memset(&ExceptionBitmap, 0xFF, sizeof(ExceptionBitmap)); // enable all exceptions
-
 	// setup VMCS in memory for usage
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
@@ -107,21 +81,9 @@ uint64_t IpiVirtualize(uint64_t RSP)
 		__vmx_off();
 		return HV_FAILED_TO_SET_VMCS;
 	}
-		
-	// Controls Fields
-	__vmx_vmwrite(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PinBasedVmExecutionControls));
-	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryProcessorBasedVmExecutionControls));
-	__vmx_vmwrite(VMX_CONTROLS_SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&SecondaryProcessorBasedVmExecutionControls));
-	__vmx_vmwrite(VMX_CONTROLS_PRIMARY_VM_EXIT_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryVmExitControls));
-	__vmx_vmwrite(VMX_CONTROLS_VM_ENTRY_CONTROLS, ReferenceAsNewType<size_t>(&VmEntryControls));
-	__vmx_vmwrite(VMX_CONTROLS_CR0_READSHADOW, ControlRegisterSetReservedBits(__readcr0(), MSR_IA32_VMX_CR0_FIXED0, MSR_IA32_VMX_CR0_FIXED1));
-	__vmx_vmwrite(VMX_CONTROLS_CR4_READSHADOW, ControlRegisterSetReservedBits(__readcr4(), MSR_IA32_VMX_CR4_FIXED0, MSR_IA32_VMX_CR4_FIXED1));
-	__vmx_vmwrite(VMX_CONTROLS_CR0_GH_MASK, ControlRegisterSetReservedBits(__readcr0(), MSR_IA32_VMX_CR0_FIXED0, MSR_IA32_VMX_CR0_FIXED1));
-	__vmx_vmwrite(VMX_CONTROLS_CR4_GH_MASK, ControlRegisterSetReservedBits(__readcr4(), MSR_IA32_VMX_CR4_FIXED0, MSR_IA32_VMX_CR4_FIXED1));
-	__vmx_vmwrite(VMX_CONTROLS_CR3_TARGET_COUNT, 1);
-	__vmx_vmwrite(VMX_CONTROLS_CR3_TARGET_VALUE_0, __readcr3());
-	__vmx_vmwrite(VMX_CONTROLS_EXCEPTION_BITMAP, ~(uint32_t)0);
-
+	
+	INTERRUPTIBILITY_STATE InterruptabilityState = {};
+	vmx::InitializeControlFields(CFT_DEBUGMODE);
 	vmx::InitalizeHostState(&VmxPointerTableEntry);
 	vmx::InitalizeGuestState((uint64_t)return_routine, RSP, InterruptabilityState);
 

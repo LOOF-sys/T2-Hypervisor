@@ -678,6 +678,13 @@ namespace functions
 		AnalyzeControls32(MSR_IA32_VMX_PROCBASED_CTLS2);
 		AnalyzeControls32(MSR_IA32_VMX_TRUE_EXIT_CTLS);
 		AnalyzeControls32(MSR_IA32_VMX_TRUE_ENTRY_CTLS);
+		/*
+		KernelPrint("IA32_VMX_TRUE_PINBASED_CTLS: %p\n", __readmsr(MSR_IA32_VMX_TRUE_PINBASED_CTLS));
+		KernelPrint("IA32_VMX_TRUE_PROCBASED_CTLS: %p\n", __readmsr(MSR_IA32_VMX_TRUE_PROCBASED_CTLS));
+		KernelPrint("IA32_VMX_PROCBASED_CTLS2: %p\n", __readmsr(MSR_IA32_VMX_PROCBASED_CTLS2));
+		KernelPrint("IA32_VMX_TRUE_EXIT_CTLS %p\n", __readmsr(MSR_IA32_VMX_TRUE_EXIT_CTLS));
+		KernelPrint("IA32_VMX_TRUE_ENTRY_CTLS: %p\n", __readmsr(MSR_IA32_VMX_TRUE_ENTRY_CTLS));
+		*/
 	}
 
 	void CheckVmcsFailureReason(PVM_CONTROL_STRUCTURE Vmcs)

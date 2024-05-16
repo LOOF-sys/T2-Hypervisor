@@ -31,6 +31,15 @@
     <Filter Include="source\vmx\vmexits\exceptions">
       <UniqueIdentifier>{c3fd50a1-89f8-49b6-a657-a354a6b60b29}</UniqueIdentifier>
     </Filter>
+    <Filter Include="source\usermode">
+      <UniqueIdentifier>{8f006d46-61ae-4e57-a26b-0b03870b0c6b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\usermode\debugger">
+      <UniqueIdentifier>{86a3a54b-e0b6-4353-911f-232c07530271}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\kernel\ntoskrnl">
+      <UniqueIdentifier>{53935d21-83dd-4eaa-a2cd-ede2ebd7111a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="source.cpp">
@@ -60,6 +69,12 @@
     <ClCompile Include="vmx.cpp">
       <Filter>source\vmx</Filter>
     </ClCompile>
+    <ClCompile Include="umdebugger.cpp">
+      <Filter>source\usermode\debugger</Filter>
+    </ClCompile>
+    <ClCompile Include="ntoskrnl.cpp">
+      <Filter>source\kernel\ntoskrnl</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source.hpp">
@@ -88,6 +103,12 @@
     </ClInclude>
     <ClInclude Include="vmx.hpp">
       <Filter>source\vmx</Filter>
+    </ClInclude>
+    <ClInclude Include="umdebugger.hpp">
+      <Filter>source\usermode\debugger</Filter>
+    </ClInclude>
+    <ClInclude Include="ntoskrnl.hpp">
+      <Filter>source\kernel\ntoskrnl</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
