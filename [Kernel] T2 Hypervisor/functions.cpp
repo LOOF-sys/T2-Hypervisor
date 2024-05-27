@@ -451,6 +451,12 @@ namespace functions
 		auto Descriptor = (!Selector.Selector ? (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR)&((void**)LDT.BaseAddress)[Selector.Selector]);
 		return Descriptor;
 	}
+	
+	// parameters are pushed onto the stack and registers
+	void __stdcall LogAndCrash(...)
+	{
+		__debugbreak();
+	}
 
 	/* Vmx Functions Begin */
 	bool SetupVmxPointerTable()

@@ -1008,27 +1008,39 @@ typedef struct INITALIZE_WITH_REFERENCE
 #pragma pack(push, 1)
 typedef struct INTERRUPTIBILITY_STATE
 {
-	uint32_t BlockingBySti : 1;
-	uint32_t BlockingByMovSS : 1;
-	uint32_t BlockingBySMI : 1;
-	uint32_t BlockingByNMI : 1;
-	uint32_t EnclaveInterruption : 1;
+	uint32_t BlockingBySti : 1; // 0
+	uint32_t BlockingByMovSS : 1; // 1
+	uint32_t BlockingBySMI : 1; // 2
+	uint32_t BlockingByNMI : 1; // 3
+	uint32_t EnclaveInterruption : 1; // 4
 	uint32_t Reserved : 27; // remaining bits
 };
+#define INTERRUPTIBILITY_STATE_BLOCKING_STI 1
+#define INTERRUPTIBILITY_STATE_BLOCKING_BY_MOV_SS (1 << 1)
+#define INTERRUPTIBILITY_STATE_BLOCKING_SMI (1 << 2)
+#define INTERRUPTIBILITY_STATE_BLOCKING_NMI (1 << 3)
+#define INTERRUPTIBILITY_STATE_ENCLAVE_INTERRUPTION (1 << 4)
 
 typedef struct PENDING_DEBUG_EXCEPTIONS
 {
-	uint64_t Breakpoint0 : 1; // corresponds to B0
-	uint64_t Breakpoint1 : 1;
-	uint64_t Breakpoint2 : 1;
-	uint64_t Breakpoint3 : 1;
-	uint64_t Reserved1 : 8;
-	uint64_t BreakpointEnabled : 1;
-	uint64_t DebugExceptionBySingleStep : 1;
-	uint64_t Reserved2 : 1;
-	uint64_t RestrictedTransactionalMemoryException : 1;
+	uint64_t Breakpoint0 : 1; // corresponds to B0 // 0
+	uint64_t Breakpoint1 : 1; // 1
+	uint64_t Breakpoint2 : 1; // 2
+	uint64_t Breakpoint3 : 1; // 3
+	uint64_t Reserved1 : 8; // 4-11
+	uint64_t BreakpointEnabled : 1; // 12
+	uint64_t DebugExceptionBySingleStep : 1; // 13
+	uint64_t Reserved2 : 1; // 14
+	uint64_t RestrictedTransactionalMemoryException : 1; // 15
 	uint64_t Reserved3 : 16;
 };
+#define PENDING_DEBUG_EXCEPTIONS_BREAKPOINT_0 1
+#define PENDING_DEBUG_EXCEPTIONS_BREAKPOINT_1 (1 << 1)
+#define PENDING_DEBUG_EXCEPTIONS_BREAKPOINT_2 (1 << 2)
+#define PENDING_DEBUG_EXCEPTIONS_BREAKPOINT_3 (1 << 3)
+#define PENDING_DEBUG_EXCEPTIONS_BREAKPOINT_ENABLED (1 << 12)
+#define PENDING_DEBUG_EXCEPTIONS_DEBUG_EXCEPTION_BY_SINGLE_STEP (1 << 13)
+#define PENDING_DEBUG_EXCEPTIONS_RESTRICTIED_TRANSACTIONAL_MEMORY_EXCEPTION (1 << 15)
 
 typedef struct GUEST_INTERRUPT_STATUS
 {
@@ -1038,25 +1050,37 @@ typedef struct GUEST_INTERRUPT_STATUS
 
 typedef struct SEGMENT_SELECTOR
 {
-	uint16_t CPL : 2;
-	uint16_t TableIndicator : 1; // 0 = GDT | 1 = LDT
-	uint16_t Selector : 13;
+	uint16_t CPL : 2; // 0-1
+	uint16_t TableIndicator : 1; // 0 = GDT | 1 = LDT // 2
+	uint16_t Selector : 13; // 3-15
 };
+#define SEGMENT_SELECTOR_CPL 3
+#define SEGMENT_SELECTOR_TABLE_INDICATOR (1 << 2)
+#define SEGMENT_SELECTOR_SELECTOR (0x1FFF << 3)
 
 typedef struct ACCESS_RIGHTS
 {
-	uint32_t SegmentType : 4;
-	uint32_t DescriptorType : 1; // system = 0 | 1 = code or data
-	uint32_t DPL : 2;
-	uint32_t Present : 1;
-	uint32_t Reserved1 : 4;
-	uint32_t Available : 1;
+	uint32_t SegmentType : 4; // 0-3
+	uint32_t DescriptorType : 1; // system = 0 | 1 = code or data // 4
+	uint32_t DPL : 2; // 5-6
+	uint32_t Present : 1; // 7
+	uint32_t Reserved1 : 4; // 8-11
+	uint32_t Available : 1; // 12
 	uint32_t CodeSegmentTypeFlag : 1; // (reserved unless its a code segment) (L) 1 = 64 bit instructions | 0 = 32 bit instructions
 	uint32_t Big : 1; // (D) default operation size (1 = 32 bit | 0 = 16 bit) / (B) this flag when used by the SS register indicates the size of the stack pointer (1 = 32 bit | 0 = 16 bit) and can change what register the SP is in based on the size, when the segment is an expand down segment the B flag indicates the maximum address that can be reached (1 = 2^32 | 0 = 2^16) (both of these different definitions of the B flag can be employed at once)
 	uint32_t Granularity : 1; // defines whether Segment Limit defines the Amount of Bytes or Amount of Pages
 	uint32_t Unusable : 1; // 0 = usable | 1 = unusable (no idea wtf this would be for)
 	uint32_t Reserved2 : 15;
 };
+#define ACCESS_RIGHTS_SEGMENT_TYPE 0xF
+#define ACCESS_RIGHTS_DESCRIPTOR_TYPE (1 << 4)
+#define ACCESS_RIGHTS_DPL (3 << 5)
+#define ACCESS_RIGHTS_PRESENT (1 << 7)
+#define ACCESS_RIGHTS_AVAILABLE (1 << 12)
+#define ACCESS_RIGHTS_CODE_SEGMENT_TYPE_FLAG (1 << 13)
+#define ACCESS_RIGHTS_BIG (1 << 14)
+#define ACCESS_RIGHTS_GRANULARITY (1 << 15)
+#define ACCESS_RIGHTS_UNUSABLE (1 << 16)
 
 typedef struct GDT_SEGMENT_REGISTER // a segment register thats linked to the GDT (its descriptor is located in GDT so its derived from GDT)
 {
@@ -1279,10 +1303,12 @@ typedef struct EXCEPTION_BITMAP
 
 typedef struct TPR_THRESHOLD
 {
-	uint32_t Threshold : 3;
-	uint32_t Value : 3;
-	uint32_t Reserved : 26;
+	uint32_t Threshold : 3; // 0-2
+	uint32_t Value : 3; // 3-5
+	uint32_t Reserved : 26; // 6-31
 };
+#define TPR_THRESHOLD_THRESHOLD 7
+#define TPR_THRESHOLD_VALUE (7 << 3)
 
 typedef struct EOI_EXIT_BITMAP
 {
@@ -1308,18 +1334,23 @@ typedef struct MSR_BITMAPS // indexes are per bit, allowing an insane amount
 
 typedef struct EXTENDEND_PAGE_TABLE_POINTER
 {
-	uint64_t EPTPagingStructureMemoryType : 3;
-	uint64_t EPTPageWalklength : 2; // minus 1 the real value of the page walk length = this value
-	uint64_t AccessedAndDirtyFlags : 1;
-	uint64_t Reserved1 : 4;
+	uint64_t EPTPagingStructureMemoryType : 3; // 0-2
+	uint64_t EPTPageWalklength : 2; // minus 1 the real value of the page walk length = this value // 3-4
+	uint64_t AccessedAndDirtyFlags : 1; // 5
+	uint64_t Reserved1 : 4; // 6-9
 	uint64_t EPT_PML4TableAndReservedBits : 54; // the physical address width is determined by cpuid but can MAX OUT at 52, this contains the physical address of the EPT PML4 Table and all bits beyond the physical addr width are reserved
 };
+#define EXTENDEND_PAGE_TABLE_POINTER_EPT_PAGING_STRUCTURE_MEMORY_TYPE 7
+#define EXTENDEND_PAGE_TABLE_POINTER_EPT_PAGE_WALK_LENGTH (3 << 3)
+#define EXTENDEND_PAGE_TABLE_POINTER_ACCESSED_AND_DIRTY_FLAGS (1 << 5)
+#define EXTENDEND_PAGE_TABLE_POINTER_EPT_PML4_TABLE_AND_RESERVED_BITS (0x3FFFFFFFFFFFFF << 10)
 
 typedef struct VM_FUNCTION_CONTROLS
 {
 	uint64_t EPTPSwitching : 1;
 	uint64_t Reserved : 63; // bruh lol
 };
+#define VM_FUNCTION_CONTROLS_EPTP_SWITCHING 1
 
 typedef struct CONTROLS_FOR_VIRTUALIZATION_EXCEPTIONS
 {
@@ -1329,18 +1360,22 @@ typedef struct CONTROLS_FOR_VIRTUALIZATION_EXCEPTIONS
 
 typedef struct SUB_PAGE_PERMISSION_TABLE_POINTER
 {
-	uint64_t Reserved : 12;
+	uint64_t Reserved : 12; // 0-11
 	uint64_t PhysicalAddressOfRootSSPTableAndReservedBits : 52; // max physical address width then past that is all reserved bits
 };
+#define SUB_PAGE_PERMISSION_TABLE_POINTER_PHYSICAL_ADDRESS_OF_ROOT_SSP_TABLE_AND_RESERVED_BITS (0xFFFFFFFFFFFFF << 12)
 
 typedef struct HYPERVISOR_MANAGED_LINEAR_ADDRESS_TRANSLATION_POINTER // HLATP
 {
-	uint64_t Reserved1 : 3;
-	uint64_t PageLevelWriteThrough : 1;
-	uint64_t PageLevelCacheDisable : 1;
-	uint64_t Reserved2 : 7;
+	uint64_t Reserved1 : 3; // 0-2
+	uint64_t PageLevelWriteThrough : 1; // 3
+	uint64_t PageLevelCacheDisable : 1; // 4
+	uint64_t Reserved2 : 7; // 5-11
 	uint64_t GuestPhysicalAddressOfFirstPagingStructureAndReservedBits : 52; // this would be the physical address of the PML4/PML5 Table, all bits passed the physical address width are reserved
 };
+#define HYPERVISOR_MANAGED_LINEAR_ADDRESS_TRANSLATION_POINTER_PAGE_LEVEL_WRITE_THROUGH (1 << 3)
+#define HYPERVISOR_MANAGED_LINEAR_ADDRESS_TRANSLATION_POINTER_PAGE_LEVEL_CACHE_DISABLE (1 << 4)
+#define HYPERVISOR_MANAGED_LINEAR_ADDRESS_TRANSLATION_POINTER_GUEST_PHYSICAL_ADDRESS_OF_FIRST_PAGING_STRUCTURE_AND_RESERVED_BITS (1 << 12)
 
 typedef struct PASID_TRANSLATIONS
 {
@@ -1443,43 +1478,62 @@ typedef struct VM_ENTRY_CONTROLS
 
 typedef struct VM_ENTRY_INTERRUPTION_INFORMATION_FIELD
 {
-	uint32_t VectorOfInterruptOrException : 8; // entry thats used in the IDT
-	uint32_t InterruptionType : 3; // usually should be Hardware Breakpoint, cannot be #BP, #OF or #DB
-	uint32_t DeliverErrorCode : 1; // determines if an error code is pushed onto the guest stack (???)
-	uint32_t Reserved2 : 19;
+	uint32_t VectorOfInterruptOrException : 8; // entry thats used in the IDT // 0-7
+	uint32_t InterruptionType : 3; // usually should be Hardware Breakpoint, cannot be #BP, #OF or #DB // 8-10
+	uint32_t DeliverErrorCode : 1; // determines if an error code is pushed onto the guest stack (???) // 11
+	uint32_t Reserved2 : 19; // 12-30
 	uint32_t Valid : 1; // must be set, cleared on every vm exit
 };
+#define VM_ENTRY_INTERRUPTION_INFORMATION_FIELD_VECTOR_OF_INTERRUPT_OR_EXCEPTION (0xFF)
+#define VM_ENTRY_INTERRUPTION_INFORMATION_FIELD_INTERRUPTION_TYPE (7 << 8)
+#define VM_ENTRY_INTERRUPTION_INFORMATION_FIELD_DELIVER_ERROR_CODE (1 << 11)
+#define VM_ENTRY_INTERRUPTION_INFORMATION_FIELD_VALID (1 << 31)
 
 typedef struct EXIT_REASON
 {
-	uint32_t BasicExitReason : 16;
-	uint32_t Reserved1 : 1;
-	uint32_t Reserved2 : 10;
-	uint32_t EnclaveModeVMExit : 1;
-	uint32_t PendingMTFExit : 1;
-	uint32_t VmExitFromRootOperation : 1;
-	uint32_t NotCurrentlyDefined : 1;
-	uint32_t VmEntryFailure : 1;
+	uint32_t BasicExitReason : 16; // 0-15
+	uint32_t Reserved1 : 1; // 16
+	uint32_t Reserved2 : 10; // 17-26
+	uint32_t EnclaveModeVMExit : 1; // 27
+	uint32_t PendingMTFExit : 1; // 28
+	uint32_t VmExitFromRootOperation : 1; // 29
+	uint32_t NotCurrentlyDefined : 1; // 30
+	uint32_t VmEntryFailure : 1; // 31
 };
+#define EXIT_REASON_BASIC_EXIT_REASON (0xffff)
+#define EXIT_REASON_ENCLAVE_MODE_VM_EXIT (1 << 27)
+#define EXIT_REASON_PENDING_MTF_EXIT (1 << 28)
+#define EXIT_REASON_VM_EXIT_FROM_ROOT_OPERATION (1 << 29)
+#define EXIT_REASON_NOT_CURRENTLY_DEFINED (1 << 30)
+#define EXIT_REASON_VM_ENTRY_FAILURE (1 << 31)
 
 typedef struct VM_EXIT_INTERRUPTION_INFORMATION
 {
-	uint32_t VectorOfInterruptOrException : 8;
-	uint32_t InterruptionType : 3;
-	uint32_t ErrorCodeValid : 1;
-	uint32_t NMIUnblocking : 1;
-	uint32_t Reserved : 19;
-	uint32_t Valid : 1;
+	uint32_t VectorOfInterruptOrException : 8; // 0-7
+	uint32_t InterruptionType : 3; // 8-10
+	uint32_t ErrorCodeValid : 1; // 11
+	uint32_t NMIUnblocking : 1; // 12
+	uint32_t Reserved : 19; // 13-30
+	uint32_t Valid : 1; // 31
 };
+#define VM_EXIT_INTERRUPTION_INFORMATION_VECTOR_OF_INTERRUPT_OR_EXCEPTION 0xffff
+#define VM_EXIT_INTERRUPTION_INFORMATION_INTERRUPTION_TYPE (7 << 8)
+#define VM_EXIT_INTERRUPTION_INFORMATION_ERROR_CODE_VALID (1 << 11)
+#define VM_EXIT_INTERRUPTION_INFORMATION_NMI_UNBLOCKING (1 << 12)
+#define VM_EXIT_INTERRUPTION_INFORMATION_VALID (1 << 31)
 
 typedef struct IDT_VECTORING_INFORMATION
 {
-	uint32_t VectorOfInterruptOrException : 8;
-	uint32_t InterruptionType : 3;
-	uint32_t ErrorCodeValid : 1;
-	uint32_t Reserved : 19;
-	uint32_t Valid : 1;
+	uint32_t VectorOfInterruptOrException : 8; // 0-7
+	uint32_t InterruptionType : 3; // 8-10
+	uint32_t ErrorCodeValid : 1; // 11
+	uint32_t Reserved : 19; // 12-30
+	uint32_t Valid : 1; // 31
 };
+#define IDT_VECTORING_INFORMATION_VECTOR_OF_INTERRUPT_OR_EXCEPTION 0xFF
+#define IDT_VECTORING_INFORMATION_INTERRUPTION_TYPE (7 << 8)
+#define IDT_VECTORING_INFORMATION_ERROR_CODE_VALID (1 << 11)
+#define IDT_VECTORING_INFORMATION_VALID (1 << 31)
 
 typedef struct INSTRUCTION_EXCEPTION_VM_EXITS
 {

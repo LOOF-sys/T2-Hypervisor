@@ -343,4 +343,13 @@ mov rsp, rdx ; rsp
 jmp rcx ; rip
 emulate_vmlaunch endp
 
+kernelprint proc
+mov r9, r8
+mov r8, rdx
+mov rcx, [rcx + 8]
+mov rax, 1
+int 2Dh ; shitty windows dbg callback
+ret
+kernelprint endp
+
 end

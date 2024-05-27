@@ -6,6 +6,7 @@ using namespace functions;
 
 namespace vmx
 {
+	// invalid guest state
 	void InitalizeGuestState(uint64_t RIP, uint64_t RSP, INTERRUPTIBILITY_STATE InterruptabilityState)
 	{
 		// get all segment registers and sanitize there selectors according to intel's docs

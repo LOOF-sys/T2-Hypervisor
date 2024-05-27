@@ -325,6 +325,12 @@ xor rax, rax
 ret
 return_routine endp
 
+change_irql proc
+mov rax, cr8
+mov cr8, rcx
+ret
+change_irql endp
+
 check_performance_monitoring_version proc ; version = 1 for 11th gen cpu
 mov rax, 0Ah
 cpuid
@@ -336,5 +342,14 @@ emulate_vmlaunch proc ; jumps to return_routine
 mov rsp, rdx ; rsp
 jmp rcx ; rip
 emulate_vmlaunch endp
+
+kernelprint proc
+mov r9, r8
+mov r8, edx
+mov rcx, [rcx + 8]
+mov rax, 1
+int 2Dh ; shitty windows dbg callback
+ret
+kernelprint endp
 
 end

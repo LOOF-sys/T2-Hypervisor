@@ -81,6 +81,7 @@ namespace functions
 	uint64_t ControlRegisterSetReservedBits(uint64_t ControlRegister, uint64_t MSR0, uint64_t MSR1);
 	void SanitizeSelectorForVmx(SEGMENT_SELECTOR* Selector);
 	void FullVmxDump();
+	void __stdcall LogAndCrash(...);
 	template <typename WantedType, typename TargetType>
 	__forceinline WantedType ReferenceAsNewType(TargetType PointerToData)
 	{
