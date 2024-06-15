@@ -22,7 +22,7 @@ typedef struct PVMX_POINTER_TABLE_ENTRY;
 
 namespace vmx
 {
-	void InitalizeGuestState(uint64_t RIP, uint64_t RSP, INTERRUPTIBILITY_STATE InterruptabilityState);
+	void InitalizeGuestState(uint64_t RIP, uint64_t RSP, uint64_t InterruptabilityState);
 	void InitalizeHostState(PVMX_POINTER_TABLE_ENTRY VmxPointerTableEntry);
 	void InitializeControlFields(CONTROL_FIELDS_TYPE CFT);
 }

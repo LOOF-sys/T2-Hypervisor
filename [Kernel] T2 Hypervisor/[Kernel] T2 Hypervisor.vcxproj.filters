@@ -7,12 +7,6 @@
     <Filter Include="source\functions">
       <UniqueIdentifier>{0e8abe59-dfca-4a90-80bc-43cec3822e50}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\kernel">
-      <UniqueIdentifier>{4a4ce270-66f5-4274-8906-f5905dfbecc1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\kernel\debugger">
-      <UniqueIdentifier>{54046aee-2d6c-49ff-982f-9737190e93f0}</UniqueIdentifier>
-    </Filter>
     <Filter Include="source\vmx">
       <UniqueIdentifier>{44b35774-5235-4044-b5f7-59c8a78d64c6}</UniqueIdentifier>
     </Filter>
@@ -25,20 +19,8 @@
     <Filter Include="source\vmx\vmexits\msrs">
       <UniqueIdentifier>{a381b3db-2d9d-4148-b839-d1d6ece87114}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\vmx\vmexits\debugger">
-      <UniqueIdentifier>{33f5bd41-bd68-4f1a-80cd-01d02f05ca96}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\vmx\vmexits\exceptions">
-      <UniqueIdentifier>{c3fd50a1-89f8-49b6-a657-a354a6b60b29}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\usermode">
-      <UniqueIdentifier>{8f006d46-61ae-4e57-a26b-0b03870b0c6b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\usermode\debugger">
-      <UniqueIdentifier>{86a3a54b-e0b6-4353-911f-232c07530271}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\kernel\ntoskrnl">
-      <UniqueIdentifier>{53935d21-83dd-4eaa-a2cd-ede2ebd7111a}</UniqueIdentifier>
+    <Filter Include="source\debugger">
+      <UniqueIdentifier>{1927c8ff-6dc3-42e8-a0b6-90685cb630a4}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -57,23 +39,11 @@
     <ClCompile Include="msrs.cpp">
       <Filter>source\vmx\vmexits\msrs</Filter>
     </ClCompile>
-    <ClCompile Include="vdebugger.cpp">
-      <Filter>source\vmx\vmexits\debugger</Filter>
-    </ClCompile>
-    <ClCompile Include="kdebugger.cpp">
-      <Filter>source\kernel\debugger</Filter>
-    </ClCompile>
-    <ClCompile Include="vexceptions.cpp">
-      <Filter>source\vmx\vmexits\exceptions</Filter>
-    </ClCompile>
     <ClCompile Include="vmx.cpp">
       <Filter>source\vmx</Filter>
     </ClCompile>
-    <ClCompile Include="umdebugger.cpp">
-      <Filter>source\usermode\debugger</Filter>
-    </ClCompile>
-    <ClCompile Include="ntoskrnl.cpp">
-      <Filter>source\kernel\ntoskrnl</Filter>
+    <ClCompile Include="debugger.cpp">
+      <Filter>source\debugger</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -92,23 +62,11 @@
     <ClInclude Include="msrs.hpp">
       <Filter>source\vmx\vmexits\msrs</Filter>
     </ClInclude>
-    <ClInclude Include="vdebugger.hpp">
-      <Filter>source\vmx\vmexits\debugger</Filter>
-    </ClInclude>
-    <ClInclude Include="kdebugger.hpp">
-      <Filter>source\kernel\debugger</Filter>
-    </ClInclude>
-    <ClInclude Include="vexceptions.hpp">
-      <Filter>source\vmx\vmexits\exceptions</Filter>
-    </ClInclude>
     <ClInclude Include="vmx.hpp">
       <Filter>source\vmx</Filter>
     </ClInclude>
-    <ClInclude Include="umdebugger.hpp">
-      <Filter>source\usermode\debugger</Filter>
-    </ClInclude>
-    <ClInclude Include="ntoskrnl.hpp">
-      <Filter>source\kernel\ntoskrnl</Filter>
+    <ClInclude Include="debugger.hpp">
+      <Filter>source\debugger</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -48,30 +48,6 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	VM_CONTROL_STRUCTURE Vmcs = {};
 	Vmcs.RevisionId = (readvmxbasic() & 0x7FFFFFFF);
 
-	// IDTR from cpu
-	DESCRIPTOR_TABLE_REGISTER IDTR = {};
-	getidt(&IDTR);
-
-	// GDTR from cpu
-	DESCRIPTOR_TABLE_REGISTER GDTR = {};
-	getgdt(&GDTR);
-
-	// get all segment registers and sanitize there selectors according to intel's docs
-	GDT_SEGMENT_REGISTER CS = GetSegmentRegister(__readcs());
-	GDT_SEGMENT_REGISTER SS = GetSegmentRegister(__readss());
-	GDT_SEGMENT_REGISTER DS = GetSegmentRegister(__readds());
-	GDT_SEGMENT_REGISTER ES = GetSegmentRegister(__reades());
-	GDT_SEGMENT_REGISTER FS = GetSegmentRegister(__readfs());
-	GDT_SEGMENT_REGISTER GS = GetSegmentRegister(__readgs());
-	GDT_SEGMENT_REGISTER TR = GetSegmentRegister(__readtr()); // LDTR not included because the LDT is not used
-	SanitizeSelectorForVmx(&CS.Selector);
-	SanitizeSelectorForVmx(&SS.Selector);
-	SanitizeSelectorForVmx(&DS.Selector);
-	SanitizeSelectorForVmx(&ES.Selector);
-	SanitizeSelectorForVmx(&FS.Selector);
-	SanitizeSelectorForVmx(&GS.Selector);
-	SanitizeSelectorForVmx(&TR.Selector);
-
 	// setup VMCS in memory for usage
 	memcpy(VmxPointerTableEntry.VMCS, &Vmcs, sizeof(uint32_t)); // copy the revision id
 	uint64_t VmcsCode = set_vmcs(VmxPointerTableEntry.VMCSReference);
@@ -81,14 +57,19 @@ uint64_t IpiVirtualize(uint64_t RSP)
 		__vmx_off();
 		return HV_FAILED_TO_SET_VMCS;
 	}
-	
-	INTERRUPTIBILITY_STATE InterruptabilityState = {};
+
+	uint64_t InterruptabilityState = {};
 	vmx::InitializeControlFields(CFT_DEBUGMODE);
 	vmx::InitalizeHostState(&VmxPointerTableEntry);
 	vmx::InitalizeGuestState((uint64_t)return_routine, RSP, InterruptabilityState);
 
+	if (get_xapic_id() == 0)
+	{
+		FullVmxDump();
+	}
+
 	// if we pass this then hypervisor failed, problems debugging this because the hypervisor will not provide enough debug info from crashes (likely an invalid return instruction using a nullptr causing the page fault so try and check)
-	bool ErrorCode = start_vm();
+	bool ErrorCode = 0;// start_vm();
 	if (!ErrorCode) KernelPrint("Failure occured with error code (post-launch checks)\n"); else KernelPrint("Failure occured with no error code (pre-launch checks\n");
 	CheckVmcsFailureReason((PVM_CONTROL_STRUCTURE)VmxPointerTableEntry.VMCS);
 	__vmx_off();

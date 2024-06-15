@@ -122,28 +122,20 @@
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="debugger.cpp" />
     <ClCompile Include="ept.cpp" />
     <ClCompile Include="functions.cpp" />
-    <ClCompile Include="kdebugger.cpp" />
     <ClCompile Include="msrs.cpp" />
-    <ClCompile Include="ntoskrnl.cpp" />
     <ClCompile Include="source.cpp" />
-    <ClCompile Include="umdebugger.cpp" />
-    <ClCompile Include="vdebugger.cpp" />
-    <ClCompile Include="vexceptions.cpp" />
     <ClCompile Include="vmexits.cpp" />
     <ClCompile Include="vmx.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="kdebugger.hpp" />
+    <ClInclude Include="debugger.hpp" />
     <ClInclude Include="ept.hpp" />
     <ClInclude Include="functions.hpp" />
     <ClInclude Include="msrs.hpp" />
-    <ClInclude Include="ntoskrnl.hpp" />
     <ClInclude Include="source.hpp" />
-    <ClInclude Include="umdebugger.hpp" />
-    <ClInclude Include="vdebugger.hpp" />
-    <ClInclude Include="vexceptions.hpp" />
     <ClInclude Include="vmexits.hpp" />
     <ClInclude Include="vmx.hpp" />
   </ItemGroup>

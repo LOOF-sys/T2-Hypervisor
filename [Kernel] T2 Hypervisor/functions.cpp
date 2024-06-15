@@ -267,11 +267,12 @@ namespace functions
 	}
 	*/
 
-	bool ControlIsValid32(uint32_t Field, uint64_t MSRCode)
+	bool SetControlInControls(uint32_t *Controls, uint32_t Field, uint64_t MSRCode)
 	{
 		uint64_t MSR = __readmsr(MSRCode);
 		uint32_t Lower = LOWER_QWORD(MSR);
 		uint32_t Upper = UPPER_QWORD(MSR);
+		*Controls = (*Controls | (!(Lower | Field) && (Upper | Field) ? Field : 0));
 		return (!(Lower | Field) && (Upper | Field));
 	}
 
@@ -410,30 +411,26 @@ namespace functions
 		DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};
 		getgdt(&GDT);
 		IGNORE_C6011(GDT.BaseAddress);
-		
+
+		uint64_t RawDescriptor = 0;
 		PSEGMENT_DESCRIPTOR Descriptor = {};
 		if (!getldtselector().Selector) // LDT is disabled, therefore can only be in the gdt
 		{
 			LDT = GetLocalDescriptorTable((void**)GDT.BaseAddress, getldtselector().Selector); IGNORE_C6011(LDT.BaseAddress);
 			Descriptor = (!Selector.TableIndicator ? (PSEGMENT_DESCRIPTOR) & ((void**)GDT.BaseAddress)[Selector.Selector] : (PSEGMENT_DESCRIPTOR) & ((void**)LDT.BaseAddress)[Selector.Selector]);
+			RawDescriptor = (!Selector.TableIndicator ? ((uint64_t*)GDT.BaseAddress)[Selector.Selector] : ((uint64_t*)LDT.BaseAddress)[Selector.Selector]);
 		}
-		else Descriptor = (PSEGMENT_DESCRIPTOR)&((void**)GDT.BaseAddress)[Selector.Selector]; // GDT
+		else
+		{
+			Descriptor = (PSEGMENT_DESCRIPTOR) & ((void**)GDT.BaseAddress)[Selector.Selector]; // GDT
+			RawDescriptor = ((uint64_t*)GDT.BaseAddress)[Selector.Selector];
+		}
 
 		GDT_SEGMENT_REGISTER SegmentRegister = {};
 		SegmentRegister.Selector = Selector;
-		SegmentRegister.BaseAddress = (uint64_t)Descriptor;
+		SegmentRegister.BaseAddress = (Descriptor->BaseAddressLower24 | (Descriptor->BaseAddressUpper8 << 24));
 		SegmentRegister.SegmentLimit = ((uint32_t)Descriptor->SegementLimit | (uint32_t)(Descriptor->SegementLimitUpper4 << 16));
-
-		ACCESS_RIGHTS AccessRights = {};
-		AccessRights.Available = Descriptor->Available;
-		AccessRights.Present = Descriptor->Present;
-		AccessRights.DPL = Descriptor->DPL;
-		AccessRights.CodeSegmentTypeFlag = Descriptor->CodeSegementTypeFlag;
-		AccessRights.Big = Descriptor->OperationSize;
-		AccessRights.Granularity = Descriptor->Granularity;
-		AccessRights.DescriptorType = Descriptor->DescriptorType;
-		AccessRights.SegmentType = ((uint32_t)Descriptor->Accessed | (uint32_t)(Descriptor->Type << 1) | (uint32_t)(Descriptor->SegmentType << 3));
-		SegmentRegister.AccessRights = AccessRights;
+		SegmentRegister.AccessRights = (RawDescriptor & (0xFFFFull << 40)) >> 40;
 		return SegmentRegister;
 	}
 

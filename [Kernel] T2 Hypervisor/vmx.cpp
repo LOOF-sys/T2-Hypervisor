@@ -7,7 +7,7 @@ using namespace functions;
 namespace vmx
 {
 	// invalid guest state
-	void InitalizeGuestState(uint64_t RIP, uint64_t RSP, INTERRUPTIBILITY_STATE InterruptabilityState)
+	void InitalizeGuestState(uint64_t RIP, uint64_t RSP, uint64_t InterruptabilityState)
 	{
 		// get all segment registers and sanitize there selectors according to intel's docs
 		GDT_SEGMENT_REGISTER CS = GetSegmentRegister(__readcs());
@@ -25,6 +25,8 @@ namespace vmx
 		SanitizeSelectorForVmx(&GS.Selector);
 		SanitizeSelectorForVmx(&TR.Selector);
 
+		KernelPrint("CS: %p, %p, %hu, %hu, %lu\nGS: %p, %p, %p, %hu, %hu, %lu\nTR: %p, %p, %hu, %hu, %lu\n", CS.BaseAddress, ((uint64_t)CS.SegmentLimit) & 0xFFFFFFFF, CS.Selector, __readcs(), CS.AccessRights, GS.BaseAddress, __readmsr(MSR_IA32_GS_BASE), ((uint64_t)GS.SegmentLimit) & 0xFFFFFFFF, GS.Selector, __readgs(), GS.AccessRights, TR.BaseAddress, ((uint64_t)TR.SegmentLimit) & 0xFFFFFFFF, TR.Selector, __readtr(), TR.AccessRights);
+
 		// IDTR from cpu
 		DESCRIPTOR_TABLE_REGISTER IDTR = {};
 		getidt(&IDTR);
@@ -34,7 +36,7 @@ namespace vmx
 		getgdt(&GDTR);
 
 		// Guest State
-		__vmx_vmwrite(VMX_GUESTSTATE_ACTIVITY_STATE, 0);
+		__vmx_vmwrite(VMX_GUESTSTATE_ACTIVITY_STATE, ACTIVITY_STATE_ACTIVE);
 		__vmx_vmwrite(VMX_GUESTSTATE_CR0, __readcr0());
 		__vmx_vmwrite(VMX_GUESTSTATE_CR3, __readcr3());
 		__vmx_vmwrite(VMX_GUESTSTATE_CR4, __readcr4());
@@ -53,24 +55,24 @@ namespace vmx
 		__vmx_vmwrite(VMX_GUESTSTATE_RFLAGS, __readeflags());
 		__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_ESP, __readmsr(MSR_IA32_SYSENTER_ESP));
 		__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_EIP, __readmsr(MSR_IA32_SYSENTER_EIP));
-		__vmx_vmwrite(VMX_GUESTSTATE_ES_LIMIT, ES.SegmentLimit);
-		__vmx_vmwrite(VMX_GUESTSTATE_CS_LIMIT, CS.SegmentLimit);
-		__vmx_vmwrite(VMX_GUESTSTATE_SS_LIMIT, SS.SegmentLimit);
-		__vmx_vmwrite(VMX_GUESTSTATE_DS_LIMIT, DS.SegmentLimit);
-		__vmx_vmwrite(VMX_GUESTSTATE_FS_LIMIT, FS.SegmentLimit);
-		__vmx_vmwrite(VMX_GUESTSTATE_GS_LIMIT, GS.SegmentLimit);
-		__vmx_vmwrite(VMX_GUESTSTATE_LDTR_LIMIT, 0); // windows doesnt use LDTR
+		__vmx_vmwrite(VMX_GUESTSTATE_ES_LIMIT, 0xffff);
+		__vmx_vmwrite(VMX_GUESTSTATE_CS_LIMIT, 0xffff);
+		__vmx_vmwrite(VMX_GUESTSTATE_SS_LIMIT, 0xffff);
+		__vmx_vmwrite(VMX_GUESTSTATE_DS_LIMIT, 0xffff);
+		__vmx_vmwrite(VMX_GUESTSTATE_FS_LIMIT, 0xffff);
+		__vmx_vmwrite(VMX_GUESTSTATE_GS_LIMIT, 0xffff);
+		__vmx_vmwrite(VMX_GUESTSTATE_LDTR_LIMIT, 0xffff); // windows doesnt use LDTR
 		__vmx_vmwrite(VMX_GUESTSTATE_TR_LIMIT, TR.SegmentLimit);
 		__vmx_vmwrite(VMX_GUESTSTATE_GDTR_LIMIT, GDTR.Limit);
 		__vmx_vmwrite(VMX_GUESTSTATE_IDTR_LIMIT, IDTR.Limit);
-		__vmx_vmwrite(VMX_GUESTSTATE_ES_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&ES.AccessRights));
-		__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&CS.AccessRights));
-		__vmx_vmwrite(VMX_GUESTSTATE_SS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&SS.AccessRights));
-		__vmx_vmwrite(VMX_GUESTSTATE_DS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&DS.AccessRights));
-		__vmx_vmwrite(VMX_GUESTSTATE_FS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&FS.AccessRights));
-		__vmx_vmwrite(VMX_GUESTSTATE_GS_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&GS.AccessRights));
-		__vmx_vmwrite(VMX_GUESTSTATE_LDTR_ACCESS_RIGHTS, 0); // not used
-		__vmx_vmwrite(VMX_GUESTSTATE_TR_ACCESS_RIGHTS, ReferenceAsNewType<size_t>(&TR.AccessRights));
+		__vmx_vmwrite(VMX_GUESTSTATE_ES_ACCESS_RIGHTS, ES.AccessRights);
+		__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, CS.AccessRights);
+		__vmx_vmwrite(VMX_GUESTSTATE_SS_ACCESS_RIGHTS, SS.AccessRights);
+		__vmx_vmwrite(VMX_GUESTSTATE_DS_ACCESS_RIGHTS, DS.AccessRights);
+		__vmx_vmwrite(VMX_GUESTSTATE_FS_ACCESS_RIGHTS, FS.AccessRights);
+		__vmx_vmwrite(VMX_GUESTSTATE_GS_ACCESS_RIGHTS, GS.AccessRights);
+		__vmx_vmwrite(VMX_GUESTSTATE_LDTR_ACCESS_RIGHTS, ACCESS_RIGHTS_UNUSABLE); // not used
+		__vmx_vmwrite(VMX_GUESTSTATE_TR_ACCESS_RIGHTS, TR.AccessRights);
 		__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPTIBILITY_STATE, ReferenceAsNewType<size_t>(&InterruptabilityState));
 		__vmx_vmwrite(VMX_GUESTSTATE_SMBASE, 0x30000);
 		__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_CS, __readmsr(MSR_IA32_SYSENTER_CS));
@@ -155,23 +157,30 @@ namespace vmx
 		// set all reserved bits of the controls fields
 		uint64_t VmxBasicBit55 = readvmxbasic();
 		VmxBasicBit55 = (VmxBasicBit55 & IA32_VMX_BASIC_BIT55) != 0;
-		AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS, (uint32_t*)&PinBasedVmExecutionControls);
-		AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
-		AutoSetupVMCSField(MSR_IA32_VMX_PROCBASED_CTLS2, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
-		AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS, (uint32_t*)&PrimaryVmExitControls);
-		AutoSetupVMCSField(VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS, (uint32_t*)&VmEntryControls);
+		uint32_t ia32_vmx_entry_ctls = VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS;
+		uint32_t ia32_vmx_procbased_cts = VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_PROCBASED_CTLS;
+		uint32_t ia32_vmx_procbased2_cts = MSR_IA32_VMX_PROCBASED_CTLS2;
+		uint32_t ia32_pinbased_ctls = VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PINBASED_CTLS : MSR_IA32_VMX_PINBASED_CTLS;
+		uint32_t ia32_vmx_exit_ctls = VmxBasicBit55 ? MSR_IA32_VMX_TRUE_EXIT_CTLS : MSR_IA32_VMX_EXIT_CTLS;
+
+		AutoSetupVMCSField(ia32_pinbased_ctls, (uint32_t*)&PinBasedVmExecutionControls);
+		AutoSetupVMCSField(ia32_vmx_procbased_cts, (uint32_t*)&PrimaryProcessorBasedVmExecutionControls);
+		AutoSetupVMCSField(ia32_vmx_procbased2_cts, (uint32_t*)&SecondaryProcessorBasedVmExecutionControls);
+		AutoSetupVMCSField(ia32_vmx_exit_ctls, (uint32_t*)&PrimaryVmExitControls);
+		AutoSetupVMCSField(ia32_vmx_entry_ctls, (uint32_t*)&VmEntryControls);
 
 		PrimaryVmExitControls.HostAddressSpaceSize = true; // required cause indicates the cpu is x64
 		PrimaryProcessorBasedVmExecutionControls.UseMSRBitmaps = __USE_MSR_BITMAPS__; // msrs spoofing
-		if (ControlIsValid32(SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNRESTRICTED_GUEST, MSR_IA32_VMX_PROCBASED_CTLS2)) SecondaryProcessorBasedVmExecutionControls.UnrestrictedGuest = true;
-		if (ControlIsValid32(VM_ENTRY_CONTROLS_DEACTIVATE_DUAL_MONITOR_TREATMENT, VmxBasicBit55 ? MSR_IA32_VMX_TRUE_ENTRY_CTLS : MSR_IA32_VMX_ENTRY_CTLS)) VmEntryControls.DeactivateDualMonitorTreatment = true;
-		if (ControlIsValid32(PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_SECONDARY_CONTROLS, VmxBasicBit55 ? MSR_IA32_VMX_TRUE_PROCBASED_CTLS : MSR_IA32_VMX_TRUE_PROCBASED_CTLS)) PrimaryProcessorBasedVmExecutionControls.ActivateSecondaryControls = true;
+		SetControlInControls((uint32_t*)&SecondaryProcessorBasedVmExecutionControls, SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNRESTRICTED_GUEST, ia32_vmx_procbased2_cts);
+		SetControlInControls((uint32_t*)&PrimaryProcessorBasedVmExecutionControls, PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_SECONDARY_CONTROLS, ia32_vmx_procbased_cts);
+		SetControlInControls((uint32_t*)&VmEntryControls, VM_ENTRY_CONTROLS_IA32E_GUEST_MODE, ia32_vmx_entry_ctls); // put the vm in x64 mode
+		SetControlInControls((uint32_t*)&VmEntryControls, VM_ENTRY_CONTROLS_DEACTIVATE_DUAL_MONITOR_TREATMENT, ia32_vmx_entry_ctls);
 		memset(&ExceptionBitmap, 0xFF, sizeof(ExceptionBitmap)); // enable all exceptions
 
 		if (CFT == CFT_BASIC_DEBUGGER)
 		{
 			SecondaryProcessorBasedVmExecutionControls.EnableEPT = true;
-			if (ControlIsValid32(SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_PML, MSR_IA32_VMX_PROCBASED_CTLS2)) SecondaryProcessorBasedVmExecutionControls.EnablePageModificationLog = true;
+			SetControlInControls((uint32_t*)&SecondaryProcessorBasedVmExecutionControls, SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_PML, ia32_vmx_procbased2_cts);
 			memset(&ExceptionBitmap, 0xFF, sizeof(ExceptionBitmap)); // enable all exceptions
 		}
 
