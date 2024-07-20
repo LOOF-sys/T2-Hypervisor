@@ -20,7 +20,7 @@ typedef struct PVMX_POINTER_TABLE_ENTRY;
 #define CPP_COMPATABILITY
 #endif
 
-namespace vmx
+namespace vmm
 {
 	void InitalizeGuestState(uint64_t RIP, uint64_t RSP, uint64_t InterruptabilityState, HYPERVISOR_SUPPORT HypervisorSupport);
 	void InitalizeHostState(PVMX_POINTER_TABLE_ENTRY VmxPointerTableEntry);

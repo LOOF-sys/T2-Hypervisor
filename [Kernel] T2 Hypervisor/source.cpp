@@ -1,6 +1,6 @@
 #include "source.hpp"
 #include "functions.hpp"
-#include "vmx.hpp"
+#include "vmm.hpp"
 
 using namespace functions;
 HANDLE Thread = {};
@@ -58,9 +58,9 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	}
 
 	uint64_t InterruptabilityState = {};
-	HYPERVISOR_SUPPORT HypervisorSupport = vmx::InitializeControlFields(CFT_DEBUGMODE);
-	vmx::InitalizeHostState(&VmxPointerTableEntry);
-	vmx::InitalizeGuestState((uint64_t)return_routine, RSP, InterruptabilityState, HypervisorSupport);
+	HYPERVISOR_SUPPORT HypervisorSupport = vmm::InitializeControlFields(CFT_DEBUGMODE);
+	vmm::InitalizeHostState(&VmxPointerTableEntry);
+	vmm::InitalizeGuestState((uint64_t)return_routine, RSP, InterruptabilityState, HypervisorSupport);
 
 	if (get_xapic_id() == 0)
 	{

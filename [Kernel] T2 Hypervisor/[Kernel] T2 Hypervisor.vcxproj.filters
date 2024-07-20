@@ -7,9 +7,6 @@
     <Filter Include="source\functions">
       <UniqueIdentifier>{0e8abe59-dfca-4a90-80bc-43cec3822e50}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\vmx">
-      <UniqueIdentifier>{44b35774-5235-4044-b5f7-59c8a78d64c6}</UniqueIdentifier>
-    </Filter>
     <Filter Include="source\debugger">
       <UniqueIdentifier>{1927c8ff-6dc3-42e8-a0b6-90685cb630a4}</UniqueIdentifier>
     </Filter>
@@ -18,6 +15,12 @@
     </Filter>
     <Filter Include="source\msrs">
       <UniqueIdentifier>{a381b3db-2d9d-4148-b839-d1d6ece87114}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\vmexit">
+      <UniqueIdentifier>{e395406f-d27f-43bd-b379-87b208b6c700}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\vmm">
+      <UniqueIdentifier>{44b35774-5235-4044-b5f7-59c8a78d64c6}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -33,11 +36,14 @@
     <ClCompile Include="msrs.cpp">
       <Filter>source\msrs</Filter>
     </ClCompile>
-    <ClCompile Include="vmx.cpp">
-      <Filter>source\vmx</Filter>
+    <ClCompile Include="vmm.cpp">
+      <Filter>source\vmm</Filter>
     </ClCompile>
     <ClCompile Include="debugger.cpp">
       <Filter>source\debugger</Filter>
+    </ClCompile>
+    <ClCompile Include="vmexit.cpp">
+      <Filter>source\vmexit</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -53,11 +59,14 @@
     <ClInclude Include="msrs.hpp">
       <Filter>source\msrs</Filter>
     </ClInclude>
-    <ClInclude Include="vmx.hpp">
-      <Filter>source\vmx</Filter>
+    <ClInclude Include="vmm.hpp">
+      <Filter>source\vmm</Filter>
     </ClInclude>
     <ClInclude Include="debugger.hpp">
       <Filter>source\debugger</Filter>
+    </ClInclude>
+    <ClInclude Include="vmexit.hpp">
+      <Filter>source\vmexit</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

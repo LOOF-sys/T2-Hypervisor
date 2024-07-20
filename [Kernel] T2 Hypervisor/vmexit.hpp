@@ -1,0 +1,8 @@
+#include <ntifs.h>
+#include <windef.h>
+#include <ntstrsafe.h>
+#include <initguid.h>
+#include <wdm.h>
+#include <intrin.h>
+
+void VmExitHandler();
