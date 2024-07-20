@@ -1,7 +1,6 @@
 #include "source.hpp"
 #include "functions.hpp"
 #include "vmx.hpp"
-#include "vmexits.hpp"
 
 using namespace functions;
 HANDLE Thread = {};
@@ -59,17 +58,17 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	}
 
 	uint64_t InterruptabilityState = {};
-	vmx::InitializeControlFields(CFT_DEBUGMODE);
+	HYPERVISOR_SUPPORT HypervisorSupport = vmx::InitializeControlFields(CFT_DEBUGMODE);
 	vmx::InitalizeHostState(&VmxPointerTableEntry);
-	vmx::InitalizeGuestState((uint64_t)return_routine, RSP, InterruptabilityState);
+	vmx::InitalizeGuestState((uint64_t)return_routine, RSP, InterruptabilityState, HypervisorSupport);
 
 	if (get_xapic_id() == 0)
 	{
-		FullVmxDump();
+		//FullVmxDump();
 	}
 
 	// if we pass this then hypervisor failed, problems debugging this because the hypervisor will not provide enough debug info from crashes (likely an invalid return instruction using a nullptr causing the page fault so try and check)
-	bool ErrorCode = 0;// start_vm();
+	bool ErrorCode = start_vm();
 	if (!ErrorCode) KernelPrint("Failure occured with error code (post-launch checks)\n"); else KernelPrint("Failure occured with no error code (pre-launch checks\n");
 	CheckVmcsFailureReason((PVM_CONTROL_STRUCTURE)VmxPointerTableEntry.VMCS);
 	__vmx_off();

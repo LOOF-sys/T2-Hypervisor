@@ -10,17 +10,14 @@
     <Filter Include="source\vmx">
       <UniqueIdentifier>{44b35774-5235-4044-b5f7-59c8a78d64c6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\vmx\vmexits">
-      <UniqueIdentifier>{e902ea00-d35f-4439-a98e-b7c5864254eb}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\vmx\vmexits\ept">
-      <UniqueIdentifier>{07aa080b-676a-47e3-b3ed-58541f7d95be}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\vmx\vmexits\msrs">
-      <UniqueIdentifier>{a381b3db-2d9d-4148-b839-d1d6ece87114}</UniqueIdentifier>
-    </Filter>
     <Filter Include="source\debugger">
       <UniqueIdentifier>{1927c8ff-6dc3-42e8-a0b6-90685cb630a4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\ept">
+      <UniqueIdentifier>{07aa080b-676a-47e3-b3ed-58541f7d95be}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\msrs">
+      <UniqueIdentifier>{a381b3db-2d9d-4148-b839-d1d6ece87114}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -30,14 +27,11 @@
     <ClCompile Include="functions.cpp">
       <Filter>source\functions</Filter>
     </ClCompile>
-    <ClCompile Include="vmexits.cpp">
-      <Filter>source\vmx\vmexits</Filter>
-    </ClCompile>
     <ClCompile Include="ept.cpp">
-      <Filter>source\vmx\vmexits\ept</Filter>
+      <Filter>source\ept</Filter>
     </ClCompile>
     <ClCompile Include="msrs.cpp">
-      <Filter>source\vmx\vmexits\msrs</Filter>
+      <Filter>source\msrs</Filter>
     </ClCompile>
     <ClCompile Include="vmx.cpp">
       <Filter>source\vmx</Filter>
@@ -53,14 +47,11 @@
     <ClInclude Include="functions.hpp">
       <Filter>source\functions</Filter>
     </ClInclude>
-    <ClInclude Include="vmexits.hpp">
-      <Filter>source\vmx\vmexits</Filter>
-    </ClInclude>
     <ClInclude Include="ept.hpp">
-      <Filter>source\vmx\vmexits\ept</Filter>
+      <Filter>source\ept</Filter>
     </ClInclude>
     <ClInclude Include="msrs.hpp">
-      <Filter>source\vmx\vmexits\msrs</Filter>
+      <Filter>source\msrs</Filter>
     </ClInclude>
     <ClInclude Include="vmx.hpp">
       <Filter>source\vmx</Filter>

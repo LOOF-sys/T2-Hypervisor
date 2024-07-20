@@ -1983,3 +1983,9 @@ typedef enum ACTIVITY_STATE
 	ACTIVITY_STATE_SHUTDOWN, // triple fault or some other serious error
 	ACTIVITY_STATE_WAIT_FOR_SIPI // inactive waiting for a startup IPI
 };
+
+typedef enum HYPERVISOR_SUPPORT
+{
+	HVS_VMWARE,
+	HVS_CPU11
+};

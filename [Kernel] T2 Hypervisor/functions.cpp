@@ -112,9 +112,10 @@ namespace functions
 		for (uint64_t i = 0; i < length; i++) Destination[i] = Source[i];
 	}
 
+	// wide character string to multi-byte string
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length)
 	{
-		for (uint64_t i = 0; i < length; i++) Source[i] = (Destination[i] << 8);
+		for (uint64_t i = 0; i < length; i++) Destination[i] = (Source[i] & 0xFF);
 	}
 
 	uintptr_t wstrlen(wchar_t* string)
@@ -138,30 +139,42 @@ namespace functions
 		return Address;
 	}
 
+	/*
+	* allocates alighned
+	*/
 	DETAILED_MEMORY AllocateAlignedMemory(POOL_TYPE AllocationProtect, uint64_t Size, uint64_t AlignTo, INITALIZE_WITH_REFERENCE InitalizeWithReference)
 	{
+		// allocate the pages with windows and clear them
 		PVOID Address = ExAllocatePool(AllocationProtect, Size + AlignTo);
 		if (!Address) return {};
 		RtlZeroMemory(Address, Size + AlignTo);
 		RegisterMemoryPool(Address);
 
+		// align the main allocation to the desired alignment
 		DETAILED_MEMORY DetailedMemory = {};
 		DetailedMemory.VirtualAddress = Address;
 		Address = (PVOID)((uint64_t)Address + AlignTo);
-		Address = (PVOID)((uint64_t)Address & (~AlignTo)); // align to 4 KB boundary
+		Address = (PVOID)((uint64_t)Address & (~AlignTo)); // align to boundary
 		DetailedMemory.AlignedVirtualAddr = Address;
 
 		if (InitalizeWithReference.Enabled)
 		{
+			// allocate memory and create detailed mem for usage
 			DETAILED_MEMORY ReferenceToTargetPool = {};
 			Address = ExAllocatePool(NonPagedPool, 0x2000);
 			if (!Address) return DetailedMemory;
+
+			// clear any old data still in the pages and register it with the drivers paging system
 			RtlZeroMemory(Address, 0x2000);
 			RegisterMemoryPool(Address);
 			ReferenceToTargetPool.VirtualAddress = Address;
+
+			// align pages to a 4k boundary (this is aligned to 4kb specifically because its used a reference and its for the cpu sake)
 			Address = (PVOID)((uint64_t)Address + 0x1000);
 			Address = (PVOID)((uint64_t)Address & (~0x1000));
 			ReferenceToTargetPool.AlignedVirtualAddr = Address;
+
+			// setup the detailed memory info for usage in VMX or some sorts
 			*(void**)(ReferenceToTargetPool.AlignedVirtualAddr) = DetailedMemory.AlignedVirtualAddr;
 			InitalizeReferenceInDetailedMemory(DetailedMemory, ReferenceToTargetPool);
 		}
@@ -184,6 +197,9 @@ namespace functions
 		*LockVariable = 0;
 	}
 
+	/* allocates physical memory with the added options of making a reference to it for VMX purposes
+	* adds the allocated pages to an array located in the driver to be deallocated at the end of the drivers execution
+	*/
 	DETAILED_MEMORY AllocateContiguousAlignedMemory(uint64_t Size, uint64_t AlignTo, INITALIZE_WITH_REFERENCE InitalizeWithReference)
 	{
 		if (!Size) return {};
@@ -243,37 +259,31 @@ namespace functions
 		uint32_t Upper = UPPER_QWORD(MSR); // controls all to be set to one
 		BitSpecificInt32 LowerBits = Lower;
 		BitSpecificInt32 UpperBits = Upper;
-		KernelPrint("MSR 0x%08x\nLower: ", MSRCode);
+		KernelPrint("MSR 0x%08x\nLower: ", (int)MSRCode);
 		if (!PrintAsNormal) for (uint8_t i = 0; i < 32; i++) KernelPrint("%lu", LowerBits[i]); else KernelPrint("%lu", Lower);
 		KernelPrint("\nUpper: ");
 		if (!PrintAsNormal) for (uint8_t i = 0; i < 32; i++) KernelPrint("%lu", UpperBits[i]); else KernelPrint("%lu", Upper);
 		KernelPrint("\n");
 	}
 
-	/* old method that doesnt work anymore
-	uint64_t AutoSetReservedBits(uint32_t Fields, uint32_t Lower, uint32_t Upper)
+	bool IsControlSupported(uint32_t Field, uint64_t MSRCode)
 	{
-		BitSpecificInt32 FieldBits = Fields;
-		BitSpecificInt32 LowerBits = Lower;
-		BitSpecificInt32 UpperBits = Upper;
-		for (uint8_t i = 0; i < 32; i++)
-		{
-			if (!LowerBits[i] && !UpperBits[i]) FieldBits.setbit(i, 0);
-			// if (!LowerBits[i] && UpperBits[i]) 1 and 0 are both allowed
-			// if (LowerBits[i] && !UpperBits[i]) 1 and 0 are both allowed
-			if (LowerBits[i] && UpperBits[i]) FieldBits.setbit(i, 1);
-		}
-		return FieldBits.value();
+		uint64_t MSR = __readmsr(MSRCode);
+		uint32_t Lower = LOWER_QWORD(MSR);
+		uint32_t Upper = UPPER_QWORD(MSR);
+		return (!(Field & Lower) && (Field & Upper));
 	}
-	*/
 
+	// Lower = all zero settings
+	// Upper = all 1 settings
 	bool SetControlInControls(uint32_t *Controls, uint32_t Field, uint64_t MSRCode)
 	{
 		uint64_t MSR = __readmsr(MSRCode);
 		uint32_t Lower = LOWER_QWORD(MSR);
 		uint32_t Upper = UPPER_QWORD(MSR);
-		*Controls = (*Controls | (!(Lower | Field) && (Upper | Field) ? Field : 0));
-		return (!(Lower | Field) && (Upper | Field));
+		uint32_t PreControls = *Controls;
+		*Controls = (*Controls | ((!(Field & Lower) && (Field & Upper)) ? Field : 0));
+		return (!(Field & Lower) && (Field & Upper));
 	}
 
 	void AutoSetupVMCSField(uint32_t MSRCode, uint64_t* Field)
@@ -482,6 +492,8 @@ namespace functions
 	{
 		uint64_t StackVariable = 0;
 		uint64_t* Value = &StackVariable;//(uint64_t*)AllocateMemory(NonPagedPool, 8);
+		KernelPrint("CPU State:\n");
+		KernelPrint("RFLAGS: %llu\n", __readeflags());
 		KernelPrint("Guest State:\n");
 		__vmx_vmread(VMX_GUESTSTATE_CR0, Value);
 		KernelPrint("CR0: %p\n", *Value);

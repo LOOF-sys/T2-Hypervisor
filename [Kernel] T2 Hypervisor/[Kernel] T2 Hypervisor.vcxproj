@@ -127,7 +127,6 @@
     <ClCompile Include="functions.cpp" />
     <ClCompile Include="msrs.cpp" />
     <ClCompile Include="source.cpp" />
-    <ClCompile Include="vmexits.cpp" />
     <ClCompile Include="vmx.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -136,7 +135,6 @@
     <ClInclude Include="functions.hpp" />
     <ClInclude Include="msrs.hpp" />
     <ClInclude Include="source.hpp" />
-    <ClInclude Include="vmexits.hpp" />
     <ClInclude Include="vmx.hpp" />
   </ItemGroup>
   <ItemGroup>
