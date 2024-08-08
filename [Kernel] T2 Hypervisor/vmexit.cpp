@@ -1,34 +1,14 @@
 #include "source.hpp"
 #include "functions.hpp"
 
-// windows function calls cause crashes due to IPI's so dont call them unless its for debugging
-void VmExitHandler()
+// cpuid vmexit handler
+void cpuid_callback(uint64_t rax)
 {
-	functions::disable_interrupts();
+	KernelPrint("cpuid with %p\n", rax);
+}
 
-	// check exiting address
-	uint64_t RIP = 0;
-	__vmx_vmread(VMX_GUESTSTATE_RIP, &RIP);
-	//KernelPrint("vmx exited at %p\n", RIP);
+// initialize optional c++ vmexit callback handlers that will be invoked after the vmexit is handled
+void vmexits_init()
+{
 
-	// check vmexit cause
-	uint64_t VmExitReason = {};
-	__vmx_vmread(VMX_EXITINFORMATION_EXIT_REASON, (size_t*)&VmExitReason);
-
-	// vm entry failure indicator
-	uint64_t Result = 0;
-	*(uint32_t*)(&Result) = VmExitReason & EXIT_REASON_VM_ENTRY_FAILURE;
-
-	// exit reason write
-	uint32_t Val = VmExitReason & EXIT_REASON_BASIC_EXIT_REASON;
-	memcpy((uint32_t*)Result + 1, &Val, 4);
-
-	functions::DebugBreakpoint((LPCSTR)Result);
-	//KernelPrint("Exit Reason: %lu, %lu\n", VmExitReason & EXIT_REASON_VM_ENTRY_FAILURE, VmExitReason & EXIT_REASON_BASIC_EXIT_REASON);
-	functions::enable_interrupts();
-	if (!ASM_SUCCESS(__vmx_vmresume()))
-	{
-		KernelPrint("vmresume failed\n");
-		return;
-	}
 }

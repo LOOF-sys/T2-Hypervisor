@@ -120,10 +120,11 @@ namespace vmm
 		DESCRIPTOR_TABLE_REGISTER GDTR = {};
 		getgdt(&GDTR);
 
+		vmexits_init();
 		__vmx_vmwrite(VMX_HOSTSTATE_CR0, ControlRegisterSetReservedBits(__readcr0(), MSR_IA32_VMX_CR0_FIXED0, MSR_IA32_VMX_CR0_FIXED1));
 		__vmx_vmwrite(VMX_HOSTSTATE_CR3, __readcr3());
 		__vmx_vmwrite(VMX_HOSTSTATE_CR4, ControlRegisterSetReservedBits(__readcr4(), MSR_IA32_VMX_CR4_FIXED0, MSR_IA32_VMX_CR4_FIXED1));
-		__vmx_vmwrite(VMX_HOSTSTATE_RIP, (size_t)VmExitHandler);
+		__vmx_vmwrite(VMX_HOSTSTATE_RIP, (size_t)vmexit_handler);
 		__vmx_vmwrite(VMX_HOSTSTATE_RSP, (size_t)VmxPointerTableEntry->RSP);
 		__vmx_vmwrite(VMX_HOSTSTATE_CS_SELECTOR, ReferenceAsNewType<size_t>(&CS.Selector));
 		__vmx_vmwrite(VMX_HOSTSTATE_SS_SELECTOR, ReferenceAsNewType<size_t>(&SS.Selector));
@@ -173,19 +174,20 @@ namespace vmm
 		// bare minimum for a hypervisor
 		PrimaryVmExitControls.HostAddressSpaceSize = true; // required cause indicates the cpu is x64
 		PrimaryProcessorBasedVmExecutionControls.UseMSRBitmaps = __USE_MSR_BITMAPS__; // msrs spoofing
-		//SetControlInControls((uint32_t*)&SecondaryProcessorBasedVmExecutionControls, SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNRESTRICTED_GUEST, ia32_vmx_procbased2_cts);
 		//SetControlInControls((uint32_t*)&PrimaryProcessorBasedVmExecutionControls, PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_SECONDARY_CONTROLS, ia32_vmx_procbased_cts);
+		//SetControlInControls((uint32_t*)&SecondaryProcessorBasedVmExecutionControls, SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNRESTRICTED_GUEST, ia32_vmx_procbased2_cts);
 		SetControlInControls((uint32_t*)&VmEntryControls, VM_ENTRY_CONTROLS_IA32E_GUEST_MODE, ia32_vmx_entry_ctls); // put the vm in x64 mode
-		SetControlInControls((uint32_t*)&VmEntryControls, VM_ENTRY_CONTROLS_DEACTIVATE_DUAL_MONITOR_TREATMENT, ia32_vmx_entry_ctls);
 
 		// debugger for shit cpus
+		/*
 		if (CFT == CFT_BASIC_DEBUGGER)
 		{
+			KernelPrint("tf?");
 			SecondaryProcessorBasedVmExecutionControls.EnableEPT = true;
 			SetControlInControls((uint32_t*)&SecondaryProcessorBasedVmExecutionControls, SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_PML, ia32_vmx_procbased2_cts);
 			memset(&ExceptionBitmap, 0xFF, sizeof(ExceptionBitmap)); // enable all exceptions
 		}
-
+		*/
 		// lock in and write all of the decided controls
 		__vmx_vmwrite(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PinBasedVmExecutionControls));
 		__vmx_vmwrite(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryProcessorBasedVmExecutionControls));

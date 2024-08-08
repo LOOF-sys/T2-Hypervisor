@@ -73,5 +73,14 @@
     <MASM Include="source_asm.asm">
       <Filter>source</Filter>
     </MASM>
+    <MASM Include="vmexit_.asm">
+      <Filter>source\vmexit</Filter>
+    </MASM>
+    <MASM Include="ept_.asm">
+      <Filter>source\ept</Filter>
+    </MASM>
+    <MASM Include="msrs_.asm">
+      <Filter>source\msrs</Filter>
+    </MASM>
   </ItemGroup>
 </Project>

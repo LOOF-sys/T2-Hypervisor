@@ -5,4 +5,5 @@
 #include <wdm.h>
 #include <intrin.h>
 
-void VmExitHandler();
+void vmexits_init();
+extern "C" void vmexit_handler();

@@ -140,7 +140,10 @@
     <ClInclude Include="vmm.hpp" />
   </ItemGroup>
   <ItemGroup>
+    <MASM Include="ept_.asm" />
+    <MASM Include="msrs_.asm" />
     <MASM Include="source_asm.asm" />
+    <MASM Include="vmexit_.asm" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
