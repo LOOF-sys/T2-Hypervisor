@@ -1,9 +1,9 @@
 #include "source.hpp"
 #include "functions.hpp"
-#include "vmexit.hpp"
 
 using namespace functions;
 
+extern "C" void vmexit_handler();
 namespace vmm
 {
 	// invalid guest state
@@ -120,7 +120,6 @@ namespace vmm
 		DESCRIPTOR_TABLE_REGISTER GDTR = {};
 		getgdt(&GDTR);
 
-		vmexits_init();
 		__vmx_vmwrite(VMX_HOSTSTATE_CR0, ControlRegisterSetReservedBits(__readcr0(), MSR_IA32_VMX_CR0_FIXED0, MSR_IA32_VMX_CR0_FIXED1));
 		__vmx_vmwrite(VMX_HOSTSTATE_CR3, __readcr3());
 		__vmx_vmwrite(VMX_HOSTSTATE_CR4, ControlRegisterSetReservedBits(__readcr4(), MSR_IA32_VMX_CR4_FIXED0, MSR_IA32_VMX_CR4_FIXED1));

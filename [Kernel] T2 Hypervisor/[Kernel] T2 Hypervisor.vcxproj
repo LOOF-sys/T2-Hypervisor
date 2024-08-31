@@ -123,25 +123,18 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="debugger.cpp" />
-    <ClCompile Include="ept.cpp" />
     <ClCompile Include="functions.cpp" />
-    <ClCompile Include="msrs.cpp" />
     <ClCompile Include="source.cpp" />
     <ClCompile Include="vmexit.cpp" />
     <ClCompile Include="vmm.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="debugger.hpp" />
-    <ClInclude Include="ept.hpp" />
     <ClInclude Include="functions.hpp" />
-    <ClInclude Include="msrs.hpp" />
     <ClInclude Include="source.hpp" />
-    <ClInclude Include="vmexit.hpp" />
     <ClInclude Include="vmm.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <MASM Include="ept_.asm" />
-    <MASM Include="msrs_.asm" />
     <MASM Include="source_asm.asm" />
     <MASM Include="vmexit_.asm" />
   </ItemGroup>

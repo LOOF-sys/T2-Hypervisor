@@ -47,6 +47,7 @@
 #define EXIT_CODE_GETSEC 11
 #define EXIT_CODE_HLT 12
 #define EXIT_CODE_INVD 13
+#define EXIT_CODE_VMCALL 18
 #define EXIT_CODE_RDMSR 31
 #define EXIT_CODE_WRMSR 32
 #define EXIT_CODE_XSETBV 55
@@ -1985,6 +1986,41 @@ typedef struct NONPRESENT_DESCRIPTOR
 	uint64_t Present : 1; // set to zero
 	uint64_t AvailableUpper16 : 16; // 56 bits of total available space
 }* PNONPRESENT_DESCRIPTOR;
+
+typedef struct uint128_t
+{
+	uint64_t Lower;
+	uint64_t Upper;
+};
+
+typedef struct VMEXIT_REGISTERS
+{
+	uint64_t r15;
+	uint64_t r14;
+	uint64_t r13;
+	uint64_t r12;
+	uint64_t r11;
+	uint64_t r10;
+	uint64_t r9;
+	uint64_t r8;
+	uint64_t rdi;
+	uint64_t rsi;
+	uint64_t rbp;
+	uint64_t rbx;
+	uint64_t rdx;
+	uint64_t rcx;
+	uint64_t rax;
+	uint64_t rip;
+	uint64_t exit_reason;
+	uint64_t instruction_length;
+};
+
+typedef struct CPUID_REGISTERS
+{
+	uint64_t rbx;
+	uint64_t rcx;
+	uint64_t rdx;
+};
 #pragma pack(pop)
 
 typedef enum ACTIVITY_STATE

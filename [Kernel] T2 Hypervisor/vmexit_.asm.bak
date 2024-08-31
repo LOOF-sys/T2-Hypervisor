@@ -2,8 +2,10 @@
 
 .code
 
+cvmexit_handler proto C
 rdmsr_vmexit proto C
 wrmsr_vmexit proto C
+vmcall_vmexit proto C
 
 pushaq MACRO
     push rax ; [rsp + 112]
@@ -44,127 +46,50 @@ ENDM
 ; VMX operation
 ; Hypervisor main handler
 vmexit_handler proc
-	;cli
-	pushaq ; save guest state
-	sub rsp, 32
-
-	; setup vmexit handler state
-	mov r8, rax
-	mov r9, rcx
-	mov r10, rbx
-	mov r11, rdx
-	mov r12, rsi
-	mov r13, rdi
-	mov r14, rbp
-	mov rax, 0681Eh ; VMX_GUESTSTATE_RIP
-	lea rcx, [rsp + 8] ; RIP
-	vmread qword ptr [rcx], rax
-
-	; read Exit Reason
-	mov rax, 04402h ; VMX_EXITINFORMATION_EXIT_REASON
-	lea rcx, [rsp + 16] ; Exit Reason
-	vmread qword ptr [rcx], rax
-
-	; vmexit codes handler
-		; retrieve codes
-		mov rax, [rcx] ; Exit Reason
-		and rax, 0FFFFh ; VmExitReason & EXIT_REASON_BASIC_EXIT_REASON
-
-		; CPUID
-		mov rcx, 10 ; EXIT_CODE_CPUID
-		cmp rax, rcx ; ExitCode == EXIT_CODE_CPUID
-		je cpuid_vmexit
+	cli
+	pushaq
+	sub rsp, 24
+	mov rax, 681Eh ; get instruction pointer
+	vmread rcx, rax
+	mov [rsp+16], rcx ; rip
 	
-		; GETSEC
-		mov rcx, 11 ; EXIT_CODE_GETSEC
-		cmp rax, rcx ; ExitCode == EXIT_CODE_GETSEC
-		je getsec_vmexit
+	; get exit reason
+	mov rax, 4402h
+	vmread rcx, rax
+	and rcx, 0ffffh
+	mov [rsp+8], rcx ; exit reason
 	
-		; INVD
-		mov rcx, 13 ; EXIT_CODE_INVD
-		cmp rax, rcx
-		je invd_vmexit
-		
-		; XSETBV
-		mov rcx, 55 ; EXIT_CODE_XSETBV
-		cmp rax, rcx
-		je xsetbv_vmexit
-		
-		; RDMSR
-		mov rcx, 31 ; EXIT_CODE_RDMSR
-		cmp rax, rcx
-		jmp rdmsr_vmexit
-		
-		; WRMSR
-		mov rcx, 32 ; EXIT_CODE_WRMSR
-		cmp rax, rcx
-		jmp wrmsr_vmexit
-		
-		; unsupported vmexit
-		int 3
-		jmp increment_rip
-	jmp vmexit_finished
-
-	; cpuid caused the vmexit
-	cpuid_vmexit:
-		mov rax, r8
-		mov rcx, r9
-		mov rbx, r10
-		mov rdx, r11
-		cpuid
-		add rsp, 32 ; align stack with the saved registers
-		mov [rsp + 112], rax
-		mov [rsp + 88], rbx
-		mov [rsp + 104], rcx
-		mov [rsp + 96], rdx
-		sub rsp, 32
-	jmp increment_rip
+	; get instruction length
+	mov rax, 440Ch
+	vmread rcx, rax
+	mov [rsp], rcx
 	
-	; getsec caused vmexit
-	getsec_vmexit:
-		mov rbx, r10
-		getsec
-		add rsp, 32 ; align stack with the saved registers
-		mov [rsp + 112], rax
-		sub rsp, 32
-	jmp increment_rip
+	; stdcall conversion
+	lea rcx, [rsp]
+	call cvmexit_handler
 	
-	invd_vmexit:
-		invd
-	jmp increment_rip
+	; write instruction pointer
+	mov rax, 681Eh
+	mov rcx, [rsp+8]
+	vmwrite rax, rcx ; write instruction pointer
 	
-	xsetbv_vmexit:
-		mov rax, r8
-		mov rcx, r9
-		mov rdx, r11
-		xsetbv
-	jmp increment_rip
-	
-	; if hit then stack corruption or hook happened
-	int 3
+	; exiting vm exit handler
+	popaq
+	sti
+	vmresume
+	int 3 ; vmresume failed
 	ret
 vmexit_handler endp
 
-; increment the instruction pointer on default exits
-increment_rip proc export
-	mov rcx, [rsp + 8] ; load saved VMX_GUESTSTATE_RIP
-	mov rdx, 0440Ch ; VMX_EXITINFORMATION_VM_EXIT_INSTRUCTION_LENGTH
-	lea rax, [rsp + 24] ; instruction length
-	vmread qword ptr [rax], rdx
-	mov r8, [rax] ; Instruction size
-	add rcx, r8
-	mov rax, 0681Eh ; VMX_GUESTSTATE_RIP
-	vmwrite rax, rcx
-	jmp vmexit_finished
-increment_rip endp
-
-; vmexit handled
-vmexit_finished proc export
-	add rsp, 32
-	popaq
-	;sti
-	vmresume
-	ret
-vmexit_finished endp
+__cpuid__ proc export
+mov rax, rcx
+mov rcx, rdx
+cpuid
+mov [r8], rax
+mov [r8+8], rbx
+mov [r8+16], rcx
+mov [r8+24], rdx
+ret
+__cpuid__ endp
 
 end

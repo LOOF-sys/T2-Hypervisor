@@ -47,6 +47,7 @@ namespace functions
 	extern "C" uint64_t check_performance_monitoring_version();
 	extern "C" void emulate_vmlaunch(uint64_t RIP, uint64_t RSP);
 	extern "C" uint64_t change_irql(uint64_t IRQL);
+	extern "C" uint64_t __cpuid__(uint64_t rax, uint64_t rcx, CPUID_REGISTERS * registers);
 	void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 	void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 	uintptr_t wstrlen(wchar_t* string);

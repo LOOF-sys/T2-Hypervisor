@@ -41,22 +41,8 @@ popaq MACRO
     pop rax
 ENDM
 
-rdmsr_vmexit proc export
-	mov rcx, r9
-	rdmsr
-	add rsp, 32
-	mov [rsp + 112], rax
-	mov [rsp + 96], rdx
-	sub rsp, 32
-	jmp increment_rip
-rdmsr_vmexit endp
-
-wrmsr_vmexit proc export
-	mov rax, r8
-	mov rcx, r9
-	mov rdx, r11
-	wrmsr
-	jmp increment_rip
-wrmsr_vmexit endp
+vmcall_vmexit proc export
+ret
+vmcall_vmexit endp
 
 end
