@@ -4,9 +4,6 @@
 // page fault BSOD when vmcall is done (prob cr3 change)
 extern "C" void __stdcall cvmexit_handler(VMEXIT_REGISTERS* registers)
 {
-	__debugbreak();
-	uint64_t RSP = 0;
-	__vmx_vmread(VMX_GUESTSTATE_RSP, &RSP);
 	uint64_t ExitReason = registers->exit_reason & 0xFFFF;
 	switch (ExitReason)
 	{

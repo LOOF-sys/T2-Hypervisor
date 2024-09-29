@@ -14,7 +14,7 @@ namespace vmm
 		GDT_SEGMENT_REGISTER ES = GetSegmentRegister(__reades());
 		GDT_SEGMENT_REGISTER FS = GetSegmentRegister(__readfs());
 		GDT_SEGMENT_REGISTER GS = GetSegmentRegister(__readgs());
-		GDT_SEGMENT_REGISTER TR = GetSegmentRegister(__readtr()); // LDTR not included because the LDT is not used
+		GDT_SEGMENT_REGISTER TR = GetTaskRegister(); // LDTR not included because the LDT is not used
 		SanitizeSelectorForVmx(&CS.Selector);
 		SanitizeSelectorForVmx(&SS.Selector);
 		SanitizeSelectorForVmx(&DS.Selector);
@@ -24,7 +24,6 @@ namespace vmm
 		SanitizeSelectorForVmx(&TR.Selector);
 
 		//KernelPrint("CS: %p, %p, %hu, %hu, %lu\nGS: %p, %p, %p, %hu, %hu, %lu\nTR: %p, %p, %hu, %hu, %lu\n", CS.BaseAddress, ((uint64_t)CS.SegmentLimit) & 0xFFFFFFFF, CS.Selector, __readcs(), CS.AccessRights, GS.BaseAddress, __readmsr(MSR_IA32_GS_BASE), ((uint64_t)GS.SegmentLimit) & 0xFFFFFFFF, GS.Selector, __readgs(), GS.AccessRights, TR.BaseAddress, ((uint64_t)TR.SegmentLimit) & 0xFFFFFFFF, TR.Selector, __readtr(), TR.AccessRights);
-
 		// IDTR from cpu
 		DESCRIPTOR_TABLE_REGISTER IDTR = {};
 		getidt(&IDTR);
@@ -32,8 +31,6 @@ namespace vmm
 		// GDTR from cpu
 		DESCRIPTOR_TABLE_REGISTER GDTR = {};
 		getgdt(&GDTR);
-
-		//KernelPrint("ES AR: %llu\nCS AR: %llu\n", ES.AccessRights, CS.AccessRights);
 
 		// Guest State
 		__vmx_vmwrite(VMX_GUESTSTATE_ACTIVITY_STATE, ACTIVITY_STATE_ACTIVE);
@@ -61,12 +58,11 @@ namespace vmm
 		__vmx_vmwrite(VMX_GUESTSTATE_DS_LIMIT, 0xffff);
 		__vmx_vmwrite(VMX_GUESTSTATE_FS_LIMIT, 0xffff);
 		__vmx_vmwrite(VMX_GUESTSTATE_GS_LIMIT, 0xffff);
-		__vmx_vmwrite(VMX_GUESTSTATE_LDTR_LIMIT, 0xffff); // windows doesnt use LDTR
+		__vmx_vmwrite(VMX_GUESTSTATE_LDTR_LIMIT, 0); // windows doesnt use LDTR
 		__vmx_vmwrite(VMX_GUESTSTATE_TR_LIMIT, TR.SegmentLimit);
 		__vmx_vmwrite(VMX_GUESTSTATE_GDTR_LIMIT, GDTR.Limit);
 		__vmx_vmwrite(VMX_GUESTSTATE_IDTR_LIMIT, IDTR.Limit);
-		__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, (CS.Selector.Selector ? (0xA09B) : ACCESS_RIGHTS_UNUSABLE));
-		//__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, (CS.Selector.Selector ? (CS.AccessRights) : ACCESS_RIGHTS_UNUSABLE)); // for the control fields to work
+		__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, (CS.Selector.Selector ? (CS.AccessRights) : ACCESS_RIGHTS_UNUSABLE)); // for the control fields to work
 		__vmx_vmwrite(VMX_GUESTSTATE_ES_ACCESS_RIGHTS, (ES.Selector.Selector ? (ES.AccessRights & ~ACCESS_RIGHTS_RESERVED) : ACCESS_RIGHTS_UNUSABLE));
 		__vmx_vmwrite(VMX_GUESTSTATE_SS_ACCESS_RIGHTS, (SS.Selector.Selector ? (SS.AccessRights & ~ACCESS_RIGHTS_RESERVED) : ACCESS_RIGHTS_UNUSABLE));
 		__vmx_vmwrite(VMX_GUESTSTATE_DS_ACCESS_RIGHTS, (DS.Selector.Selector ? (DS.AccessRights & ~ACCESS_RIGHTS_RESERVED) : ACCESS_RIGHTS_UNUSABLE)); // pasted
@@ -104,7 +100,7 @@ namespace vmm
 		GDT_SEGMENT_REGISTER ES = GetSegmentRegister(__reades());
 		GDT_SEGMENT_REGISTER FS = GetSegmentRegister(__readfs());
 		GDT_SEGMENT_REGISTER GS = GetSegmentRegister(__readgs());
-		GDT_SEGMENT_REGISTER TR = GetSegmentRegister(__readtr()); // LDTR not included because the LDT is not used
+		GDT_SEGMENT_REGISTER TR = GetTaskRegister(); // LDTR not included because the LDT is not used
 		SanitizeSelectorForVmx(&CS.Selector);
 		SanitizeSelectorForVmx(&SS.Selector);
 		SanitizeSelectorForVmx(&DS.Selector);

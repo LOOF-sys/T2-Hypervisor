@@ -136,7 +136,7 @@
     <ClInclude Include="vmm.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <MASM Include="source_asm.asm" />
+    <MASM Include="hvsource.asm" />
     <MASM Include="vmexit_.asm" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

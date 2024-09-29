@@ -414,6 +414,40 @@ DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector)
 	return LDT;
 }
 
+GDT_SEGMENT_REGISTER GetTaskRegister()
+{
+	// get the task register selector then the GDT info
+	SEGMENT_SELECTOR Selector = __readtr();
+	DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};
+	getgdt(&GDT);
+
+	// setup for easier usage
+	auto GDTBaseAddress = (uint64_t*)GDT.BaseAddress;
+	PTSS_DESCRIPTOR TSSDescriptor = {};
+	if (!Selector.TableIndicator)
+	{
+		// automatically fill in the TSSDescriptor with the contents of the GDT index
+		TSSDescriptor = (PTSS_DESCRIPTOR)&GDTBaseAddress[Selector.Selector];
+	}
+	else
+	{
+		LDT = GetLocalDescriptorTable((void**)&GDT, getldtselector().Selector);
+		auto LDTBaseAddress = (uint64_t*)LDT.BaseAddress;
+		TSSDescriptor = (PTSS_DESCRIPTOR)&LDTBaseAddress[Selector.Selector];
+	}
+
+	//KernelPrint("%p, %p, %p\n", TSSDescriptor->BaseAddressLower24, TSSDescriptor->BaseAddressUpper40Low8, TSSDescriptor->BaseAddressUpper32);
+
+	// convert to usable struct then return
+	uint64_t TSSDescriptorLow64 = *(uint64_t*)TSSDescriptor;
+	GDT_SEGMENT_REGISTER Converted = {};
+	Converted.AccessRights = (TSSDescriptorLow64 & 0xFFFF0000000000) >> 40;
+	Converted.SegmentLimit = TSSDescriptorLow64 & 0xFFFF;
+	Converted.Selector = Selector;
+	Converted.BaseAddress = (TSSDescriptor->BaseAddressLower24 | (TSSDescriptor->BaseAddressUpper40Low8 << 24) | (TSSDescriptor->BaseAddressUpper32 << 32));
+	return Converted;
+}
+
 GDT_SEGMENT_REGISTER GetSegmentRegister(SEGMENT_SELECTOR Selector)
 {
 	DESCRIPTOR_TABLE_REGISTER GDT = {}, LDT = {};

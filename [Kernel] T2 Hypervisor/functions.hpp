@@ -55,6 +55,8 @@ void mbstowcs(wchar_t* Destination, const char* Source, uintptr_t length);
 void wcstombs(char* Destination, wchar_t* Source, uintptr_t length);
 uintptr_t wstrlen(wchar_t* string);
 uintptr_t strlen(const char* string);
+
+// defined functions in cpp
 void DeallocateAllDriverMemory();
 bool InitalizeGlobalMemoryTables();
 PVOID AllocateMemory(POOL_TYPE AllocationProtect, uint64_t Size);
@@ -70,6 +72,7 @@ uint64_t GetApicIdTableSize();
 DESCRIPTOR_TABLE_REGISTER GetLocalDescriptorTable(void** GDT, uint16_t Selector);
 GDT_SEGMENT_REGISTER GetSegmentRegister(SEGMENT_SELECTOR Selector);
 PSEGMENT_DESCRIPTOR GetSegmentDescriptor(SEGMENT_SELECTOR Selector);
+GDT_SEGMENT_REGISTER GetTaskRegister();
 bool ObtainLock(PKSPIN_LOCK LockVariable);
 void AcquireSpinLock(PKSPIN_LOCK LockVariable);
 void ReleaseSpinLock(PKSPIN_LOCK LockVariable);

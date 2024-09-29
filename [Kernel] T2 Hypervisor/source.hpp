@@ -1952,6 +1952,35 @@ typedef struct LDT_DESCRIPTOR // 16 bytes
 	uint16_t ReservedUpper16;
 }* PLDT_DESCRIPTOR;
 
+typedef struct TSS_DESCRIPTOR
+{
+	uint64_t SegmentLimit : 16; // 0-15
+	uint64_t BaseAddressLower24 : 24; // 16-39
+	uint64_t Type : 4; // 40-43
+	uint64_t Reserved1 : 1; // 44
+	uint64_t DPL : 2; // 45-46
+	uint64_t Present : 1; // 47
+	uint64_t SegmentLimitUpper4 : 4; // 48-51
+	uint64_t Available : 1; // 52
+	uint64_t Reserved2 : 2; // 53-54
+	uint64_t Granularity : 1; // 55
+	uint64_t BaseAddressUpper40Low8 : 8; // 56-63
+	uint64_t BaseAddressUpper32 : 32; // 64-95
+	uint64_t Reserved3 : 24; // 96-127
+}* PTSS_DESCRIPTOR;
+#define TSS_DESCRIPTOR_SEGMENT_LIMIT 0xFFFFull
+#define TSS_DESCRIPTOR_BASE_ADDRESS_LOWER_24 (0xFFFFFFull << 16)
+#define TSS_DESCRIPTOR_TYPE (0xFull << 40)
+#define TSS_DESCRIPTOR_RESERVED1 (1ull << 44)
+#define TSS_DESCRIPTOR_DPL (3ull << 45)
+#define TSS_DESCRIPTOR_PRESENT (1ull << 47)
+#define TSS_DESCRIPTOR_SEGMENT_LIMIT_UPPER4 (0xFull << 48)
+#define TSS_DESCRIPTOR_AVAILABLE (1ull << 52)
+#define TSS_DESCRIPTOR_RESERVED2 (3ull << 53)
+#define TSS_DESCRIPTOR_GRANULARITY (1ull << 55)
+#define TSS_DESCRIPTOR_BASE_ADDRESS_UPPER40LOWER8 (0xFFull << 56)
+#define TSS_DESCRIPTOR_UPPER_64_BASE_ADDRESS_UPPER40_UPPER32 (0xFFFFFFFFull)
+
 typedef struct SEGMENT_DESCRIPTOR
 {
 	uint64_t SegementLimit : 16; // 0-15

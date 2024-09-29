@@ -64,6 +64,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	if (get_xapic_id() == 0)
 	{
 		//FullVmxDump();
+		//__debugbreak();
 	}
 
 	// if we pass this then hypervisor failed, problems debugging this because the hypervisor will not provide enough debug info from crashes (likely an invalid return instruction using a nullptr causing the page fault so try and check)

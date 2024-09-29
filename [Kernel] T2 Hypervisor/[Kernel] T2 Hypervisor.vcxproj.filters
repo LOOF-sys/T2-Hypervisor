@@ -52,7 +52,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <MASM Include="source_asm.asm">
+    <MASM Include="hvsource.asm">
       <Filter>source</Filter>
     </MASM>
     <MASM Include="vmexit_.asm">

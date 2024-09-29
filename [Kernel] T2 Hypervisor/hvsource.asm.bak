@@ -75,45 +75,45 @@ enable_vmx proc
 enable_vmx endp
 
 remove_vmcs proc
-vmclear qword ptr [rcx]
-jz fail
-mov rax, 0
-ret
-fail:
-mov rax, 1
-ret
+	vmclear qword ptr [rcx]
+	jz fail
+	mov rax, 0
+	ret
+	fail:
+	mov rax, 1
+	ret
 remove_vmcs endp
 
 readvmxbasic proc
-xor rax, rax
-mov rcx, 480h ; IA32_VMX_BASIC
-rdmsr
-xor rcx, rcx
-shl rdx, 32
-or rcx, rax
-or rcx, rdx
-mov rax, rcx
-ret
+	xor rax, rax
+	mov rcx, 480h ; IA32_VMX_BASIC
+	rdmsr
+	xor rcx, rcx
+	shl rdx, 32
+	or rcx, rax
+	or rcx, rdx
+	mov rax, rcx
+	ret
 readvmxbasic endp
 
 set_vmcs proc
-vmptrld qword ptr [rcx] ;
-mov rbx, 1
-jb fail
-mov rbx, 2
-jz fail
-xor rax, rax
-ret
-fail:
-mov rax, rbx
-ret
+	vmptrld qword ptr [rcx] ;
+	mov rbx, 1
+	jb fail
+	mov rbx, 2
+	jz fail
+	xor rax, rax
+	ret
+	fail:
+	mov rax, rbx
+	ret
 set_vmcs endp
 
 getphysicaladdresswidth proc
-mov rax, 80000008h
-cpuid
-and rax, 0FFh
-ret
+	mov rax, 80000008h
+	cpuid
+	and rax, 0FFh
+	ret
 getphysicaladdresswidth endp
 
 is_apic_enabled proc
