@@ -117,149 +117,149 @@ ret
 getphysicaladdresswidth endp
 
 is_apic_enabled proc
-mov rcx, 1Bh
-rdmsr
-xor rcx, rcx
-shl rdx, 32
-or rcx, rax
-or rcx, rdx
-and rcx, 800h
-mov rax, rcx
-ret
+	mov rcx, 1Bh
+	rdmsr
+	xor rcx, rcx
+	shl rdx, 32
+	or rcx, rax
+	or rcx, rdx
+	and rcx, 800h
+	mov rax, rcx
+	ret
 is_apic_enabled endp
 
 is_x2apic_enabled proc
-mov rcx, 1Bh
-rdmsr
-xor rcx, rcx
-shl rdx, 32
-or rcx, rax
-or rcx, rdx
-and rcx, 400h
-mov rax, rcx
-ret
+	mov rcx, 1Bh
+	rdmsr
+	xor rcx, rcx
+	shl rdx, 32
+	or rcx, rax
+	or rcx, rdx
+	and rcx, 400h
+	mov rax, rcx
+	ret
 is_x2apic_enabled endp
 
 supportsx2apic proc
-mov rax, 1
-cpuid
-and rcx, 200000h
-cmp rcx, 0
-jz zero
-mov rax, 1
-ret
-zero:
-mov rax, 0
-ret
+	mov rax, 1
+	cpuid
+	and rcx, 200000h
+	cmp rcx, 0
+	jz zero
+	mov rax, 1
+	ret
+	zero:
+	mov rax, 0
+	ret
 supportsx2apic endp
 
 disable_interrupts proc
-cli
-ret
+	cli
+	ret
 disable_interrupts endp
 
 enable_interrupts proc
-sti
-ret
+	sti
+	ret
 enable_interrupts endp
 
 get_vmcs proc
-sub rsp, 8
-vmptrst qword ptr [rsp]
-mov rax, [rsp]
-add rsp, 8
-ret
+	sub rsp, 8
+	vmptrst qword ptr [rsp]
+	mov rax, [rsp]
+	add rsp, 8
+	ret
 get_vmcs endp
 
 start_vm proc ; passes the current thread to the VM
-vmlaunch
-jz error ; check to see what kind of failure
-fatal:
-mov rax, 1 ; failure with no error code (check all pre-launch requirements)
-ret
-error: ; failed with error code
-mov rax, 0
-ret
+	vmlaunch
+	jz error ; check to see what kind of failure
+	fatal:
+	mov rax, 1 ; failure with no error code (check all pre-launch requirements)
+	ret
+	error: ; failed with error code
+	mov rax, 0
+	ret
 start_vm endp
 
 getldtselector proc
-sldt rax
-ret
+	sldt rax
+	ret
 getldtselector endp
 
 getgdt proc
-sgdt qword ptr [rcx]
-ret
+	sgdt qword ptr [rcx]
+	ret
 getgdt endp
 
 getidt proc
-sidt qword ptr [rcx]
-ret
+	sidt qword ptr [rcx]
+	ret
 getidt endp
 
 DebugBreakpoint proc ; 1 parameter moved to rcx to signify the error reason
-int 3
-ret
+	int 3
+	ret
 DebugBreakpoint endp
 
 get_apic_id proc
-mov rax, 1
-cpuid
-and rbx, 0FF000000h ; zero out all bits except for the APIC ID
-mov rax, rbx
-ret
+	mov rax, 1
+	cpuid
+	and rbx, 0FF000000h ; zero out all bits except for the APIC ID
+	mov rax, rbx
+	ret
 get_apic_id endp
 
 get_xapic_id proc
-mov rax, 0Bh
-cpuid
-mov rax, rdx
-ret
+	mov rax, 0Bh
+	cpuid
+	mov rax, rdx
+	ret
 get_xapic_id endp
 
 __readrsp proc
-mov rax, rsp
-ret
+	mov rax, rsp
+	ret
 __readrsp endp
 
 __readcs proc
-mov eax, cs
-ret
+	mov eax, cs
+	ret
 __readcs endp
 
 __readds proc
-mov eax, ds
-ret
+	mov eax, ds
+	ret
 __readds endp
 
 __reades proc
-mov eax, es
-ret
+	mov eax, es
+	ret
 __reades endp
 
 __readfs proc
-mov eax, fs
-ret
+	mov eax, fs
+	ret
 __readfs endp
 
 __readgs proc
-mov eax, gs
-ret
+	mov eax, gs
+	ret
 __readgs endp
 
 __readss proc
-mov eax, ss
-ret
+	mov eax, ss
+	ret
 __readss endp
 
 __readtr proc
-str rax
-ret
+	str rax
+	ret
 __readtr endp
 
 setvirtipi proc
-mov virtIpi, rcx
-ret
+	mov virtIpi, rcx	
+	ret
 setvirtipi endp
 
 obtain_lock proc ; tries to lock the bus and checks if successful with bit operation
@@ -312,6 +312,7 @@ ipi_entry proc
 ipi_entry endp
 
 return_routine proc
+	vmcall
 	xor rax, rax
 	ret
 return_routine endp

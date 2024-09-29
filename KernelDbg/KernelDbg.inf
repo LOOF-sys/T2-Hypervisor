@@ -1,0 +1,77 @@
+;
+; KernelDbg.inf
+;
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System ; TODO: specify appropriate Class
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318} ; TODO: specify appropriate ClassGuid
+Provider=%ManufacturerName%
+CatalogFile=KernelDbg.cat
+DriverVer= ; TODO: set DriverVer in stampinf property pages
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir = 12
+KernelDbg_Device_CoInstaller_CopyFiles = 11
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+KernelDbg.sys  = 1,,
+WdfCoInstaller$KMDFCOINSTALLERVERSION$.dll=1 ; make sure the number matches with SourceDisksNames
+
+;*****************************************
+; Install Section
+;*****************************************
+
+[Manufacturer]
+%ManufacturerName%=Standard,NT$ARCH$
+
+[Standard.NT$ARCH$]
+%KernelDbg.DeviceDesc%=KernelDbg_Device, Root\KernelDbg ; TODO: edit hw-id
+
+[KernelDbg_Device.NT]
+CopyFiles=Drivers_Dir
+
+[Drivers_Dir]
+KernelDbg.sys
+
+;-------------- Service installation
+[KernelDbg_Device.NT.Services]
+AddService = KernelDbg,%SPSVCINST_ASSOCSERVICE%, KernelDbg_Service_Inst
+
+; -------------- KernelDbg driver install sections
+[KernelDbg_Service_Inst]
+DisplayName    = %KernelDbg.SVCDESC%
+ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
+StartType      = 3               ; SERVICE_DEMAND_START
+ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %12%\KernelDbg.sys
+
+;
+;--- KernelDbg_Device Coinstaller installation ------
+;
+
+[KernelDbg_Device.NT.CoInstallers]
+AddReg=KernelDbg_Device_CoInstaller_AddReg
+CopyFiles=KernelDbg_Device_CoInstaller_CopyFiles
+
+[KernelDbg_Device_CoInstaller_AddReg]
+HKR,,CoInstallers32,0x00010000, "WdfCoInstaller$KMDFCOINSTALLERVERSION$.dll,WdfCoInstaller"
+
+[KernelDbg_Device_CoInstaller_CopyFiles]
+WdfCoInstaller$KMDFCOINSTALLERVERSION$.dll
+
+[KernelDbg_Device.NT.Wdf]
+KmdfService =  KernelDbg, KernelDbg_wdfsect
+[KernelDbg_wdfsect]
+KmdfLibraryVersion = $KMDFVERSION$
+
+[Strings]
+SPSVCINST_ASSOCSERVICE= 0x00000002
+ManufacturerName="<Your manufacturer name>" ;TODO: Replace with your manufacturer name
+DiskName = "KernelDbg Installation Disk"
+KernelDbg.DeviceDesc = "KernelDbg Device"
+KernelDbg.SVCDESC = "KernelDbg Service"

@@ -3,9 +3,6 @@
 .code
 
 cvmexit_handler proto C
-rdmsr_vmexit proto C
-wrmsr_vmexit proto C
-vmcall_vmexit proto C
 
 pushaq MACRO
     push rax ; [rsp + 112]
@@ -56,7 +53,6 @@ vmexit_handler proc
 	; get exit reason
 	mov rax, 4402h
 	vmread rcx, rax
-	and rcx, 0ffffh
 	mov [rsp+8], rcx ; exit reason
 	
 	; get instruction length
@@ -66,29 +62,70 @@ vmexit_handler proc
 	
 	; stdcall conversion
 	lea rcx, [rsp]
+	sub rsp, 8 ; this function generates retardedly so +8 stack space for the stack frame to work
 	call cvmexit_handler
+	add rsp, 8
 	
 	; write instruction pointer
 	mov rax, 681Eh
-	mov rcx, [rsp+8]
+	mov rcx, [rsp+16] ; retrieve incremented instruction pointer
 	vmwrite rax, rcx ; write instruction pointer
 	
 	; exiting vm exit handler
+	add rsp, 24
 	popaq
-	sti
 	vmresume
 	int 3 ; vmresume failed
 	ret
 vmexit_handler endp
 
-__cpuid__ proc export
-mov rax, rcx
-mov rcx, rdx
-cpuid
-mov [r8], rbx
-mov [r8], rcx
-mov [r8], rdx
-ret ; rax is returned
+_fake_vm_entry proc
+	mov rax, 681Eh
+	vmread rcx, rax ; Guest RIP
+	mov rax, 681Ch
+	vmread rdx, rax
+	mov rsp, rdx
+	jmp rcx
+_fake_vm_entry endp
+
+_throw_dbg_exception_ proc
+	int 3
+	int 3
+	ret
+_throw_dbg_exception_ endp
+
+_getsec proc
+	mov rax, rcx
+	mov rbx, [rdx]
+	mov rcx, [r8]
+	getsec
+	mov [rdx], rbx
+	mov [r8], rcx
+	ret ; rax is returned
+_getsec endp
+
+_invd proc
+	invd
+	ret
+_invd endp
+
+__cpuid__ proc
+	mov r10, rdx
+	mov rax, rcx
+	mov rbx, [r10]
+	mov rcx, [r8]
+	mov rdx, [r9]
+	cpuid
+	mov [r10], rbx
+	mov [r8], rcx
+	mov [r9], rdx
+	ret ; rax is returned
 __cpuid__ endp
+
+__crash_with_code__ proc
+	mov rax, rcx
+	int 3
+	ret
+__crash_with_code__ endp
 
 end

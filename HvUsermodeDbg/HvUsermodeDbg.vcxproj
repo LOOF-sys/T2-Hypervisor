@@ -18,6 +18,28 @@
       <Platform>x64</Platform>
     </ProjectConfiguration>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="imgui\imconfig.h" />
+    <ClInclude Include="imgui\imgui.h" />
+    <ClInclude Include="imgui\imgui_impl_dx11.h" />
+    <ClInclude Include="imgui\imgui_impl_win32.h" />
+    <ClInclude Include="imgui\imgui_internal.h" />
+    <ClInclude Include="imgui\imstb_rectpack.h" />
+    <ClInclude Include="imgui\imstb_textedit.h" />
+    <ClInclude Include="imgui\imstb_truetype.h" />
+    <ClInclude Include="ntdll.h" />
+    <ClInclude Include="source.hpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="imgui\imgui.cpp" />
+    <ClCompile Include="imgui\imgui_demo.cpp" />
+    <ClCompile Include="imgui\imgui_draw.cpp" />
+    <ClCompile Include="imgui\imgui_impl_dx11.cpp" />
+    <ClCompile Include="imgui\imgui_impl_win32.cpp" />
+    <ClCompile Include="imgui\imgui_tables.cpp" />
+    <ClCompile Include="imgui\imgui_widgets.cpp" />
+    <ClCompile Include="source.cpp" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>16.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
@@ -129,28 +151,6 @@
       <AdditionalDependencies>ntdll.lib;dxgi.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <ItemGroup>
-    <ClCompile Include="Libraries\imgui.cpp" />
-    <ClCompile Include="Libraries\imgui_demo.cpp" />
-    <ClCompile Include="Libraries\imgui_draw.cpp" />
-    <ClCompile Include="Libraries\imgui_impl_dx11.cpp" />
-    <ClCompile Include="Libraries\imgui_impl_win32.cpp" />
-    <ClCompile Include="Libraries\imgui_tables.cpp" />
-    <ClCompile Include="Libraries\imgui_widgets.cpp" />
-    <ClCompile Include="Source\Source.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="Libraries\imconfig.h" />
-    <ClInclude Include="Libraries\imgui.h" />
-    <ClInclude Include="Libraries\imgui_impl_dx11.h" />
-    <ClInclude Include="Libraries\imgui_impl_win32.h" />
-    <ClInclude Include="Libraries\imgui_internal.h" />
-    <ClInclude Include="Libraries\imstb_rectpack.h" />
-    <ClInclude Include="Libraries\imstb_textedit.h" />
-    <ClInclude Include="Libraries\imstb_truetype.h" />
-    <ClInclude Include="Source\ntdll.h" />
-    <ClInclude Include="Source\Source.hpp" />
-  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

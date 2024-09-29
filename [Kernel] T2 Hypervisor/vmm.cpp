@@ -1,8 +1,6 @@
 #include "source.hpp"
 #include "functions.hpp"
 
-using namespace functions;
-
 extern "C" void vmexit_handler();
 namespace vmm
 {
@@ -35,6 +33,8 @@ namespace vmm
 		DESCRIPTOR_TABLE_REGISTER GDTR = {};
 		getgdt(&GDTR);
 
+		//KernelPrint("ES AR: %llu\nCS AR: %llu\n", ES.AccessRights, CS.AccessRights);
+
 		// Guest State
 		__vmx_vmwrite(VMX_GUESTSTATE_ACTIVITY_STATE, ACTIVITY_STATE_ACTIVE);
 		__vmx_vmwrite(VMX_GUESTSTATE_CR0, __readcr0());
@@ -49,7 +49,7 @@ namespace vmm
 		__vmx_vmwrite(VMX_GUESTSTATE_TR_BASE, TR.BaseAddress);
 		__vmx_vmwrite(VMX_GUESTSTATE_GDTR_BASE, GDTR.BaseAddress);
 		__vmx_vmwrite(VMX_GUESTSTATE_IDTR_BASE, IDTR.BaseAddress);
-		__vmx_vmwrite(VMX_GUESTSTATE_DR7, 0x400);
+		__vmx_vmwrite(VMX_GUESTSTATE_DR7, __readdr(7));
 		__vmx_vmwrite(VMX_GUESTSTATE_RSP, RSP);
 		__vmx_vmwrite(VMX_GUESTSTATE_RIP, RIP);
 		__vmx_vmwrite(VMX_GUESTSTATE_RFLAGS, __readeflags());
@@ -65,16 +65,17 @@ namespace vmm
 		__vmx_vmwrite(VMX_GUESTSTATE_TR_LIMIT, TR.SegmentLimit);
 		__vmx_vmwrite(VMX_GUESTSTATE_GDTR_LIMIT, GDTR.Limit);
 		__vmx_vmwrite(VMX_GUESTSTATE_IDTR_LIMIT, IDTR.Limit);
-		__vmx_vmwrite(VMX_GUESTSTATE_ES_ACCESS_RIGHTS, (DS.Selector.Selector ? 0xC093 : ACCESS_RIGHTS_UNUSABLE));
-		__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, 0xA09B);
-		__vmx_vmwrite(VMX_GUESTSTATE_SS_ACCESS_RIGHTS, 0xC093);
-		__vmx_vmwrite(VMX_GUESTSTATE_DS_ACCESS_RIGHTS, (DS.Selector.Selector ? 0xC093 : ACCESS_RIGHTS_UNUSABLE)); // pasted
-		__vmx_vmwrite(VMX_GUESTSTATE_FS_ACCESS_RIGHTS, (FS.Selector.Selector ? 0xC093 : ACCESS_RIGHTS_UNUSABLE));
-		__vmx_vmwrite(VMX_GUESTSTATE_GS_ACCESS_RIGHTS, (GS.Selector.Selector ? 0xC093 : ACCESS_RIGHTS_UNUSABLE));
+		__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, (CS.Selector.Selector ? (0xA09B) : ACCESS_RIGHTS_UNUSABLE));
+		//__vmx_vmwrite(VMX_GUESTSTATE_CS_ACCESS_RIGHTS, (CS.Selector.Selector ? (CS.AccessRights) : ACCESS_RIGHTS_UNUSABLE)); // for the control fields to work
+		__vmx_vmwrite(VMX_GUESTSTATE_ES_ACCESS_RIGHTS, (ES.Selector.Selector ? (ES.AccessRights & ~ACCESS_RIGHTS_RESERVED) : ACCESS_RIGHTS_UNUSABLE));
+		__vmx_vmwrite(VMX_GUESTSTATE_SS_ACCESS_RIGHTS, (SS.Selector.Selector ? (SS.AccessRights & ~ACCESS_RIGHTS_RESERVED) : ACCESS_RIGHTS_UNUSABLE));
+		__vmx_vmwrite(VMX_GUESTSTATE_DS_ACCESS_RIGHTS, (DS.Selector.Selector ? (DS.AccessRights & ~ACCESS_RIGHTS_RESERVED) : ACCESS_RIGHTS_UNUSABLE)); // pasted
+		__vmx_vmwrite(VMX_GUESTSTATE_FS_ACCESS_RIGHTS, (FS.Selector.Selector ? (FS.AccessRights & ~ACCESS_RIGHTS_RESERVED) : ACCESS_RIGHTS_UNUSABLE));
+		__vmx_vmwrite(VMX_GUESTSTATE_GS_ACCESS_RIGHTS, (GS.Selector.Selector ? (GS.AccessRights & ~ACCESS_RIGHTS_RESERVED) : ACCESS_RIGHTS_UNUSABLE));
 		__vmx_vmwrite(VMX_GUESTSTATE_LDTR_ACCESS_RIGHTS, ACCESS_RIGHTS_UNUSABLE); // not used
-		__vmx_vmwrite(VMX_GUESTSTATE_TR_ACCESS_RIGHTS, 0x8b);
+		__vmx_vmwrite(VMX_GUESTSTATE_TR_ACCESS_RIGHTS, TR.AccessRights);
 		__vmx_vmwrite(VMX_GUESTSTATE_INTERRUPTIBILITY_STATE, ReferenceAsNewType<size_t>(&InterruptabilityState));
-		__vmx_vmwrite(VMX_GUESTSTATE_SMBASE, 0x30000);
+		__vmx_vmwrite(VMX_GUESTSTATE_SMBASE, 0x30000); // default base address (it could be changed)
 		__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_CS, __readmsr(MSR_IA32_SYSENTER_CS));
 		__vmx_vmwrite(VMX_GUESTSTATEF_VMCS_LINK_POINTER, ~0ULL);
 		__vmx_vmwrite(VMX_GUESTSTATE_ES_SELECTOR, ReferenceAsNewType<size_t>(&ES.Selector));

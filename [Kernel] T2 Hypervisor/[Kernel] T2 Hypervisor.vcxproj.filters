@@ -10,29 +10,14 @@
     <Filter Include="source\virtualization">
       <UniqueIdentifier>{9674a17a-f2ee-4e05-9fa2-55cbb16a96b4}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\virtualization\vmcall">
-      <UniqueIdentifier>{a9481f06-cdc1-415d-a511-e9dcaff43111}</UniqueIdentifier>
-    </Filter>
     <Filter Include="source\virtualization\vmexit">
       <UniqueIdentifier>{e395406f-d27f-43bd-b379-87b208b6c700}</UniqueIdentifier>
     </Filter>
     <Filter Include="source\virtualization\vmm">
       <UniqueIdentifier>{44b35774-5235-4044-b5f7-59c8a78d64c6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\virtualization\msrs">
-      <UniqueIdentifier>{a381b3db-2d9d-4148-b839-d1d6ece87114}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\virtualization\ept">
-      <UniqueIdentifier>{07aa080b-676a-47e3-b3ed-58541f7d95be}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\virtualization\interrupts">
-      <UniqueIdentifier>{0fbccc6a-e713-4ec6-b807-a568e4173d1a}</UniqueIdentifier>
-    </Filter>
     <Filter Include="source\debugger">
       <UniqueIdentifier>{1927c8ff-6dc3-42e8-a0b6-90685cb630a4}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="source\virtualization\dbregisters">
-      <UniqueIdentifier>{62a89350-da86-4235-aa21-db6e11ec991f}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

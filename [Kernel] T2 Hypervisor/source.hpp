@@ -42,6 +42,9 @@
 // processor type
 #define __INTEL_GENERATION__ 11
 
+#define CPU_RESERVED_RANGE_MIN 0x40000000
+#define CPU_RESERVED_RANGE_MAX 0x4FFFFFFF
+
 /* vmexit codes */
 #define EXIT_CODE_CPUID 10
 #define EXIT_CODE_GETSEC 11
@@ -51,6 +54,9 @@
 #define EXIT_CODE_RDMSR 31
 #define EXIT_CODE_WRMSR 32
 #define EXIT_CODE_XSETBV 55
+#define EXIT_CODE_TRIPLE_FAULT 2
+#define EXIT_CODE_INIT 3
+#define EXIT_CODE_TASK_SWITCH 9
 
 /* vmx encodings */
 #define VMX_TYPE_FULLTYPE 0
@@ -1088,6 +1094,7 @@ typedef struct ACCESS_RIGHTS
 #define ACCESS_RIGHTS_DESCRIPTOR_TYPE (1ull << 4)
 #define ACCESS_RIGHTS_DPL (3ull << 5)
 #define ACCESS_RIGHTS_PRESENT (1ull << 7)
+#define ACCESS_RIGHTS_RESERVED (0xFull << 8)
 #define ACCESS_RIGHTS_AVAILABLE (1ull << 12)
 #define ACCESS_RIGHTS_CODE_SEGMENT_TYPE_FLAG (1ull << 13)
 #define ACCESS_RIGHTS_BIG (1ull << 14)
@@ -1993,6 +2000,7 @@ typedef struct uint128_t
 	uint64_t Upper;
 };
 
+/*
 typedef struct VMEXIT_REGISTERS
 {
 	uint64_t r15;
@@ -2014,8 +2022,37 @@ typedef struct VMEXIT_REGISTERS
 	uint64_t exit_reason;
 	uint64_t instruction_length;
 };
+*/
+typedef struct VMEXIT_REGISTERS
+{
+	uint64_t instruction_length;
+	uint64_t exit_reason;
+	uint64_t rip;
+	uint64_t r15;
+	uint64_t r14;
+	uint64_t r13;
+	uint64_t r12;
+	uint64_t r11;
+	uint64_t r10;
+	uint64_t r9;
+	uint64_t r8;
+	uint64_t rdi;
+	uint64_t rsi;
+	uint64_t rbp;
+	uint64_t rbx;
+	uint64_t rdx;
+	uint64_t rcx;
+	uint64_t rax;
+};
 
 typedef struct CPUID_REGISTERS
+{
+	uint64_t rbx;
+	uint64_t rcx;
+	uint64_t rdx;
+};
+
+typedef struct GETSEC_REGISTERS
 {
 	uint64_t rbx;
 	uint64_t rcx;

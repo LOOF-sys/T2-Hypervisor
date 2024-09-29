@@ -2,7 +2,6 @@
 #include "functions.hpp"
 #include "vmm.hpp"
 
-using namespace functions;
 HANDLE Thread = {};
 
 // gets all apic ids to use for pages since u cant allocate during an IPI
@@ -68,6 +67,7 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	}
 
 	// if we pass this then hypervisor failed, problems debugging this because the hypervisor will not provide enough debug info from crashes (likely an invalid return instruction using a nullptr causing the page fault so try and check)
+	//_fake_vm_entry();
 	bool ErrorCode = start_vm();
 	if (!ErrorCode) KernelPrint("Failure occured with error code (post-launch checks)\n"); else KernelPrint("Failure occured with no error code (pre-launch checks\n");
 	CheckVmcsFailureReason((PVM_CONTROL_STRUCTURE)VmxPointerTableEntry.VMCS);
@@ -158,7 +158,7 @@ void MainFunction(PVOID Args)
 			ExitThread(0);
 			return;
 		}
-		VmxPointerTableEntry.RSP = (PVOID)((uint64_t)HostStackPointer.AlignedVirtualAddr + 0x1FE0); // add 8192 - 32 so that it acts like the top of the stack + some padding
+		VmxPointerTableEntry.RSP = (PVOID)((uint64_t)HostStackPointer.AlignedVirtualAddr + 0xF000); // set the top of the stack to 0x9000 and 0x1000 headroom to go above stack space
 		AddToVmxPointerTable(VmxPointerTableEntry);
 	}
 
