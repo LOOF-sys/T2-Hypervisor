@@ -4,20 +4,45 @@
     <Filter Include="source">
       <UniqueIdentifier>{bc0ae5b9-56e8-455f-9dde-6007d35d4d34}</UniqueIdentifier>
     </Filter>
+    <Filter Include="source\patchguard">
+      <UniqueIdentifier>{2427a55f-e34e-4380-a3b3-fd2ff6440160}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\spoofer">
+      <UniqueIdentifier>{712b53a3-6b1f-414a-a25b-4febc290b0ef}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\syscalls">
+      <UniqueIdentifier>{88764b18-be24-4377-a6ff-3aa3231e80fc}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source.hpp">
       <Filter>source</Filter>
+    </ClInclude>
+    <ClInclude Include="patchguard.hpp">
+      <Filter>source\patchguard</Filter>
+    </ClInclude>
+    <ClInclude Include="spoofer.hpp">
+      <Filter>source\spoofer</Filter>
+    </ClInclude>
+    <ClInclude Include="syscalls.hpp">
+      <Filter>source\syscalls</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="source.cpp">
       <Filter>source</Filter>
     </ClCompile>
+    <ClCompile Include="patchguard.cpp">
+      <Filter>source\patchguard</Filter>
+    </ClCompile>
+    <ClCompile Include="spoofer.cpp">
+      <Filter>source\spoofer</Filter>
+    </ClCompile>
+    <ClCompile Include="syscalls.cpp">
+      <Filter>source\syscalls</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="source_.asm">
-      <Filter>source</Filter>
-    </None>
+    <MASM Include="kdsource.asm" />
   </ItemGroup>
 </Project>

@@ -57,9 +57,9 @@ uint64_t IpiVirtualize(uint64_t RSP)
 	}
 
 	uint64_t InterruptabilityState = {};
-	HYPERVISOR_SUPPORT HypervisorSupport = vmm::InitializeControlFields(CFT_DEBUGMODE);
+	vmm::InitializeControlFields();
 	vmm::InitalizeHostState(&VmxPointerTableEntry);
-	vmm::InitalizeGuestState((uint64_t)return_routine, RSP, InterruptabilityState, HypervisorSupport);
+	vmm::InitalizeGuestState((uint64_t)return_routine, RSP, InterruptabilityState);
 
 	if (get_xapic_id() == 0)
 	{

@@ -5,7 +5,7 @@ extern "C" void vmexit_handler();
 namespace vmm
 {
 	// invalid guest state
-	void InitalizeGuestState(uint64_t RIP, uint64_t RSP, uint64_t InterruptabilityState, HYPERVISOR_SUPPORT HypervisorSupport)
+	void InitalizeGuestState(uint64_t RIP, uint64_t RSP, uint64_t InterruptabilityState)
 	{
 		// get all segment registers and sanitize there selectors according to intel's docs
 		GDT_SEGMENT_REGISTER CS = GetSegmentRegister(__readcs());
@@ -49,7 +49,7 @@ namespace vmm
 		__vmx_vmwrite(VMX_GUESTSTATE_DR7, __readdr(7));
 		__vmx_vmwrite(VMX_GUESTSTATE_RSP, RSP);
 		__vmx_vmwrite(VMX_GUESTSTATE_RIP, RIP);
-		__vmx_vmwrite(VMX_GUESTSTATE_RFLAGS, __readeflags());
+		__vmx_vmwrite(VMX_GUESTSTATE_RFLAGS, __readeflags() | RFLAGS_TRAP_FLAG);
 		__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_ESP, __readmsr(MSR_IA32_SYSENTER_ESP));
 		__vmx_vmwrite(VMX_GUESTSTATE_IA32_SYSENTER_EIP, __readmsr(MSR_IA32_SYSENTER_EIP));
 		__vmx_vmwrite(VMX_GUESTSTATE_ES_LIMIT, 0xffff);
@@ -58,7 +58,7 @@ namespace vmm
 		__vmx_vmwrite(VMX_GUESTSTATE_DS_LIMIT, 0xffff);
 		__vmx_vmwrite(VMX_GUESTSTATE_FS_LIMIT, 0xffff);
 		__vmx_vmwrite(VMX_GUESTSTATE_GS_LIMIT, 0xffff);
-		__vmx_vmwrite(VMX_GUESTSTATE_LDTR_LIMIT, 0); // windows doesnt use LDTR
+		__vmx_vmwrite(VMX_GUESTSTATE_LDTR_LIMIT, 0xffff); // windows doesnt use LDTR
 		__vmx_vmwrite(VMX_GUESTSTATE_TR_LIMIT, TR.SegmentLimit);
 		__vmx_vmwrite(VMX_GUESTSTATE_GDTR_LIMIT, GDTR.Limit);
 		__vmx_vmwrite(VMX_GUESTSTATE_IDTR_LIMIT, IDTR.Limit);
@@ -142,7 +142,7 @@ namespace vmm
 		__vmx_vmwrite(VMX_HOSTSTATEF_IA32_PERF_GLOBAL_CTRL, __readmsr(MSR_IA32_PERF_GLOBAL_CTRL));
 	}
 
-	HYPERVISOR_SUPPORT InitializeControlFields(CONTROL_FIELDS_TYPE CFT)
+	void InitializeControlFields()
 	{
 		PIN_BASED_VM_EXECUTION_CONTROLS PinBasedVmExecutionControls = {};
 		PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS PrimaryProcessorBasedVmExecutionControls = {};
@@ -167,30 +167,17 @@ namespace vmm
 		AutoSetupVMCSField(ia32_vmx_exit_ctls, (uint32_t*)&PrimaryVmExitControls);
 		AutoSetupVMCSField(ia32_vmx_entry_ctls, (uint32_t*)&VmEntryControls);
 
-		// bare minimum for a hypervisor
+		// setup initial features for hypervisor
 		PrimaryVmExitControls.HostAddressSpaceSize = true; // required cause indicates the cpu is x64
-		PrimaryProcessorBasedVmExecutionControls.UseMSRBitmaps = __USE_MSR_BITMAPS__; // msrs spoofing
-		//SetControlInControls((uint32_t*)&PrimaryProcessorBasedVmExecutionControls, PRIMARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ACTIVATE_SECONDARY_CONTROLS, ia32_vmx_procbased_cts);
-		//SetControlInControls((uint32_t*)&SecondaryProcessorBasedVmExecutionControls, SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_UNRESTRICTED_GUEST, ia32_vmx_procbased2_cts);
-		SetControlInControls((uint32_t*)&VmEntryControls, VM_ENTRY_CONTROLS_IA32E_GUEST_MODE, ia32_vmx_entry_ctls); // put the vm in x64 mode
+		PrimaryProcessorBasedVmExecutionControls.UseMSRBitmaps = __VMEXIT_ALL_MSRS__; // msrs spoofing
+		VmEntryControls.IA32eGuestMode = true; // indicates x64 mode cpu (VM flag in eflags works fine with this)
+		__vmx_vmwrite(VMX_CONTROLS_EXCEPTION_BITMAP, ~0ul); // enable all exceptions
 
-		// debugger for shit cpus
-		/*
-		if (CFT == CFT_BASIC_DEBUGGER)
-		{
-			KernelPrint("tf?");
-			SecondaryProcessorBasedVmExecutionControls.EnableEPT = true;
-			SetControlInControls((uint32_t*)&SecondaryProcessorBasedVmExecutionControls, SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS_ENABLE_PML, ia32_vmx_procbased2_cts);
-			memset(&ExceptionBitmap, 0xFF, sizeof(ExceptionBitmap)); // enable all exceptions
-		}
-		*/
 		// lock in and write all of the decided controls
 		__vmx_vmwrite(VMX_CONTROLS_PIN_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PinBasedVmExecutionControls));
 		__vmx_vmwrite(VMX_CONTROLS_PRIMARY_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryProcessorBasedVmExecutionControls));
 		__vmx_vmwrite(VMX_CONTROLS_SECONDARY_PROCESSOR_BASED_VM_EXECUTION_CONTROLS, ReferenceAsNewType<size_t>(&SecondaryProcessorBasedVmExecutionControls));
 		__vmx_vmwrite(VMX_CONTROLS_PRIMARY_VM_EXIT_CONTROLS, ReferenceAsNewType<size_t>(&PrimaryVmExitControls));
 		__vmx_vmwrite(VMX_CONTROLS_VM_ENTRY_CONTROLS, ReferenceAsNewType<size_t>(&VmEntryControls));
-
-		return HVS_CPU11;
 	}
 }

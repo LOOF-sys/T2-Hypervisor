@@ -83,7 +83,7 @@ _fake_vm_entry proc
 	mov rax, 681Eh
 	vmread rcx, rax ; Guest RIP
 	mov rax, 681Ch
-	vmread rdx, rax
+	vmread rdx, rax ; Guest RSP
 	mov rsp, rdx
 	jmp rcx
 _fake_vm_entry endp
