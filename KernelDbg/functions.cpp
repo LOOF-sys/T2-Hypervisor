@@ -23,7 +23,7 @@ void* GetDriverBaseAddress(LPCSTR DriverName, uint64_t* ImageSize)
 		KernelPrint("Failed to retrieve driver table with code: %lu\n", Code);
 		return nullptr;
 	}
-
+	
 	PRTL_PROCESS_MODULE_INFORMATION LoadedDrivers = Modules->Modules;
 
 	void* BaseAddress = 0;
@@ -48,4 +48,30 @@ void* GetSystemExport(LPCSTR DriverName, LPCSTR RoutineName)
 void* GetSystemExport(void* BaseAddress, LPCSTR RoutineName)
 {
 	return RtlFindExportedRoutineByName(BaseAddress, RoutineName);
+}
+
+uint64_t wstrlen(wchar_t* string)
+{
+	for (uint64_t i = 0; i < 0xFFFF; i++) if (!string[i]) return i;
+	return 0xFFFF;
+}
+
+wchar_t* wstrstr(wchar_t* string1, wchar_t* string2)
+{
+	uint64_t length = wstrlen(string1);
+	uint64_t compare_length = wstrlen(string2);
+	for (uint64_t i = 0; i < length && (length - i >= compare_length); i++)
+	{
+		bool found = true;
+		for (uint64_t i2 = 0; i2 < compare_length; i2++)
+		{
+			if (string1[i + i2] != string2[i2])
+			{
+				found = false;
+				break;
+			}
+		}
+		if (found) return (wchar_t*)(string1 + i);
+	}
+	return 0;
 }

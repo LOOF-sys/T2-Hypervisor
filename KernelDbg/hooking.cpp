@@ -11,25 +11,24 @@ using NtGetContextThread_t = NTSTATUS(__stdcall*)(HANDLE Thread, PCONTEXT Contex
 using NtUserFindWindowEx_t = NTSTATUS(__stdcall*)(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName);
 using NtUserEnumDisplayDevices_t = NTSTATUS(__stdcall*)(UNICODE_STRING* DisplayDeviceName, DWORD iDevNum, int Unk1, DWORD dwFlags);
 using NtUserDisplayConfigGetDeviceInfo_t = NTSTATUS(__stdcall*)(void* requestPacket);
+using CmOpenKey_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, int Zero);
 
 struct ExitRoutine_t
 {
 	char Push1 = 0x68;
-	char Push1Immediate[4] = { 0x00, 0x00, 0x00, 0x0F }; // all set bits should not be set
-	char Push2 = 0x68;
-	char Push2Immediate[4] = { 0x00, 0x00, 0x00, 0x0F };
-	char Or1[3] = { 0x81, 0x0C, 0x24 };
-	char Or1Immediate[4] = {0x00, 0x00, 0x00, 0x00 };
-	char Or2StackUp[4] = { 0x81, 0x4C, 0x24, 0x04 };
-	char Or2StackUpImmediate[4] = { 0x00, 0x00, 0x00, 0x00 };
-	char Ret = 0xC3;
+	char Push1Immediate[4] = { (char)0x00, (char)0x00, (char)0x00, (char)0x00 }; // push nothing to add an 8 byte empty slot
+	char MovRsp1[3] = { (char)0xc7, (char)0x04 ,(char)0x24 };
+	char LowerReturnAddress[4] = {(char)0x00, (char)0x00, (char)0x00, (char)0x00};
+	char MovRsp2[4] = { (char)0xc7, (char)0x44, (char)0x24, (char)0x04 };
+	char UpperReturnAddress[4] = { (char)0x00, (char)0x00, (char)0x00, (char)0x00 };
+	char Ret = (char)0xC3;
 };
 
 struct HookShellcode
 {
-	char MovRax[2] = { 0x48, 0xB8 };
-	char RaxImmediate[8] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
-	char JumpRax[2] = {0xFF, 0xE0};
+	char MovRax[2] = { (char)0x48, (char)0xB8 };
+	char RaxImmediate[8] = { (char)0x00, (char)0x00, (char)0x00, (char)0x00, (char)0x00, (char)0x00, (char)0x00, (char)0x00 };
+	char JumpRax[2] = { (char)0xFF, (char)0xE0};
 };
 
 void* CreateTrampoline(PBYTE Instructions, uint64_t Length, void* ReturnAddress)
@@ -38,14 +37,10 @@ void* CreateTrampoline(PBYTE Instructions, uint64_t Length, void* ReturnAddress)
 	ExitRoutine_t ExitRoutine = {};
 	void* TrampolineAddress = AllocateMemory(Length + sizeof(ExitRoutine));
 	memcpy(TrampolineAddress, Instructions, Length);
-	uint64_t Value = ((uint64_t)ReturnAddress >> 32) & 0x0FFFFFFF;
-	memcpy(&ExitRoutine.Push1Immediate, &Value, sizeof(ExitRoutine.Push1Immediate));
-	Value = (uint64_t)ReturnAddress & 0x0FFFFFFF;
-	memcpy(&ExitRoutine.Push2Immediate, &Value, sizeof(ExitRoutine.Push2Immediate));
-	Value = (uint64_t)ReturnAddress & 0xF0000000;
-	memcpy(&ExitRoutine.Or1Immediate, &Value, sizeof(ExitRoutine.Or1Immediate));
-	Value = ((uint64_t)ReturnAddress >> 32) & 0xF0000000;
-	memcpy(&ExitRoutine.Or2StackUpImmediate, &Value, sizeof(ExitRoutine.Or2StackUpImmediate));
+	uint64_t Value = ((uint64_t)ReturnAddress) & 0xFFFFFFFF;
+	memcpy(&ExitRoutine.LowerReturnAddress, &Value, sizeof(ExitRoutine.LowerReturnAddress));
+	Value = ((uint64_t)ReturnAddress >> 32);
+	memcpy(&ExitRoutine.UpperReturnAddress, &Value, sizeof(ExitRoutine.UpperReturnAddress));
 	memcpy((void*)((uint64_t)TrampolineAddress + Length), &ExitRoutine, sizeof(ExitRoutine));
 	return TrampolineAddress;
 }
@@ -87,6 +82,7 @@ uint64_t NtGetContextThread_offset = 0x6FF130;
 uint64_t NtUserFindWindowEx_offset = 0x59C0;
 uint64_t NtUserEnumDisplayDevices_offset = 0xE600;
 uint64_t NtUserDisplayConfigGetDeviceInfo_offset = 0xE5A8;
+uint64_t CmOpenKey_offset = 0x628A00;
 
 char NtQueryValueKeyBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
 char NtOpenProcessBytes[] = { 0x48,0x83,0xec, 0x38, 0x65,0x48,0x8b,0x04,0x25,0x88,0x01,0x00,0x00 };
@@ -98,18 +94,55 @@ char NtGetContextThreadBytes[] = { 0x4c,0x8b,0xdc,0x49,0x89,0x5b,0x08,0x49,0x89,
 char NtUserFindWindowExBytes[] = { 0x48,0x83,0xec,0x38,0x48,0x8b,0x05,0x5d,0x05,0x06,0x00,0x48,0x85,0xc0 };
 char NtUserEnumDisplayDevicesBytes[] = { 0x48,0x83,0xec,0x38,0x48,0x8b,0x05,0x6d,0x91,0x05,0x00,0x48,0x85,0xc0 };
 char NtUserDisplayConfigGetDeviceInfoBytes[] = { 0x48,0x83,0xec,0x28,0x48,0x8b,0x05,0xb5,0x91,0x05,0x00,0x48,0x85,0xc0 };
+char CmOpenKeyBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
 
+// works already tested just spoof the keys now
 NtQueryValueKey_t NtQueryValueKeyTrampoline;
 NTSTATUS NtQueryValueKeyHook(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VALUE_INFORMATION_CLASS KeyValueInformationClass, PVOID KeyValueInformation, ULONG Length, PULONG ResultLength)
 {
-	return NtQueryValueKeyTrampoline(KeyHandle, ValueName, KeyValueInformationClass, KeyValueInformation, Length, ResultLength);
+	NTSTATUS status = NtQueryValueKeyTrampoline(KeyHandle, ValueName, KeyValueInformationClass, KeyValueInformation, Length, ResultLength);
+	if (!NT_SUCCESS(status)) return status;
+	if (KeyValueInformation && Length >= 6 && *ResultLength >= 6)
+	{
+		char* VMwareString = strstr((char*)KeyValueInformation, "VMware");
+		if (VMwareString)
+		{
+			memcpy(VMwareString, "IntelX", sizeof("IntelX") - 1);
+			return status;
+		}
+
+		if (Length >= 34 && *ResultLength >= 34)
+		{
+			if (!memcmp(KeyValueInformation, "VMW201.00V", sizeof("VMW201.00V") - 1))
+			{
+				memset(KeyValueInformation, 0, 34); // sizeof("VMW201.00V.21805430.B64.2305221830")
+				memcpy(KeyValueInformation, "Z590 PRO WIFI (MS-7D09)", sizeof("Z590 PRO WIFI (MS-7D09)") - 1);
+				return status;
+			}
+		}
+	}
+	return status;
+}
+
+CmOpenKey_t CmOpenKeyTrampoline;
+NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, int Zero)
+{
+	//PMDL MemoryDescriptorList = IoAllocateMdl(ObjectAttributes, 0x1000, false, false, NULL);
+	//MmProbeAndLockPages(MemoryDescriptorList, KernelMode, IoReadAccess);
+	if (ObjectAttributes->ObjectName && MmIsAddressValid(ObjectAttributes->ObjectName) && ObjectAttributes->ObjectName->Buffer && MmIsAddressValid(ObjectAttributes->ObjectName->Buffer) && ObjectAttributes->ObjectName->Length >= 36) // sizeof("SystemStartOptions") * 2
+	{
+		if (!memcmp(ObjectAttributes->ObjectName->Buffer, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 1)) return STATUS_OBJECT_NAME_NOT_FOUND;
+		wchar_t* SystemStartOptions = wstrstr(ObjectAttributes->ObjectName->Buffer, (wchar_t*)L"SystemStartOptions");
+		if (SystemStartOptions) return STATUS_OBJECT_NAME_NOT_FOUND;
+	}
+	return CmOpenKeyTrampoline(KeyHandle, DesiredAccess, ObjectAttributes, Zero);
 }
 
 // no dynamic hooks because that's reserved for private projects
 bool Hooking_CreateAllHooks()
 {
 	uint64_t ntoskrnl_size = 0;
-	auto ntoskrnl = (uint64_t)GetDriverBaseAddress("\\SystemRoot\\System32\\ntoskrnl.exe", &ntoskrnl_size);
+	auto ntoskrnl = (uint64_t)GetDriverBaseAddress("\\SystemRoot\\system32\\ntoskrnl.exe", &ntoskrnl_size);
 	if (!ntoskrnl)
 	{
 		KernelPrint("Failed to get ntoskrnl\n");
@@ -134,5 +167,8 @@ bool Hooking_CreateAllHooks()
 	auto NtUserFindWindowEx = (NtUserFindWindowEx_t)(win32k + NtUserFindWindowEx_offset);
 	auto NtUserEnumDisplayDevices = (NtUserEnumDisplayDevices_t)(win32k + NtUserEnumDisplayDevices_offset);
 	auto NtUserDisplayConfigGetDeviceInfo = (NtUserDisplayConfigGetDeviceInfo_t)(win32k + NtUserDisplayConfigGetDeviceInfo_offset);
-	CreateHook(NtQueryValueKey, NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
+	auto CmOpenKey = (CmOpenKey_t)(ntoskrnl + CmOpenKey_offset);
+	CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
+	CreateHook(CmOpenKey, (void*)CmOpenKeyHook, (void**)&CmOpenKeyTrampoline, (PBYTE)CmOpenKeyBytes, sizeof(CmOpenKeyBytes));
+	return true;
 }
