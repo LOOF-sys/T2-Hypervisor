@@ -4,14 +4,20 @@
     <Filter Include="source">
       <UniqueIdentifier>{bc0ae5b9-56e8-455f-9dde-6007d35d4d34}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\patchguard">
-      <UniqueIdentifier>{2427a55f-e34e-4380-a3b3-fd2ff6440160}</UniqueIdentifier>
-    </Filter>
     <Filter Include="source\spoofer">
       <UniqueIdentifier>{712b53a3-6b1f-414a-a25b-4febc290b0ef}</UniqueIdentifier>
     </Filter>
     <Filter Include="source\syscalls">
       <UniqueIdentifier>{88764b18-be24-4377-a6ff-3aa3231e80fc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\hooks">
+      <UniqueIdentifier>{761509cb-f7d8-4089-aa53-2dd2758dc713}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\patchguard">
+      <UniqueIdentifier>{2427a55f-e34e-4380-a3b3-fd2ff6440160}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\functions">
+      <UniqueIdentifier>{41711dc2-c1ce-48bf-ade4-7c36cded168d}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -27,6 +33,12 @@
     <ClInclude Include="syscalls.hpp">
       <Filter>source\syscalls</Filter>
     </ClInclude>
+    <ClInclude Include="hooking.hpp">
+      <Filter>source\hooks</Filter>
+    </ClInclude>
+    <ClInclude Include="functions.hpp">
+      <Filter>source\functions</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="source.cpp">
@@ -40,6 +52,12 @@
     </ClCompile>
     <ClCompile Include="syscalls.cpp">
       <Filter>source\syscalls</Filter>
+    </ClCompile>
+    <ClCompile Include="hooking.cpp">
+      <Filter>source\hooks</Filter>
+    </ClCompile>
+    <ClCompile Include="functions.cpp">
+      <Filter>source\functions</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

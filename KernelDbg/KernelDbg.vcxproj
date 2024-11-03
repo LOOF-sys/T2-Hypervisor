@@ -124,12 +124,16 @@
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="functions.cpp" />
+    <ClCompile Include="hooking.cpp" />
     <ClCompile Include="patchguard.cpp" />
     <ClCompile Include="source.cpp" />
     <ClCompile Include="spoofer.cpp" />
     <ClCompile Include="syscalls.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="functions.hpp" />
+    <ClInclude Include="hooking.hpp" />
     <ClInclude Include="patchguard.hpp" />
     <ClInclude Include="source.hpp" />
     <ClInclude Include="spoofer.hpp" />

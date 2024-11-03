@@ -1,8 +1,21 @@
-#include <ntddk.h>
+#include "source.hpp"
+#include "patchguard.hpp"
+#include "spoofer.hpp"
+#include "hooking.hpp"
 
-
+HANDLE Thread = {};
+void MainFunction(PVOID)
+{
+	PatchGuard_disable();
+	Spoofer_HideDebugState(0, true);
+	Spoofer_HideKernelDriver();
+	Spoofer_HideTestingMode(true);
+}
 
 NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegisteryPath)
 {
+	OBJECT_ATTRIBUTES ObjectAttributes = {};
+	ObjectAttributes.Attributes = OBJ_KERNEL_HANDLE;
+	PsCreateSystemThread(&Thread, SYNCHRONIZE | DELETE, &ObjectAttributes, NULL, NULL, MainFunction, NULL);
 	return 0;
 }

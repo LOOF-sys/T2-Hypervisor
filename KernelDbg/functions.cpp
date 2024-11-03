@@ -1,0 +1,51 @@
+#include "source.hpp"
+
+void* AllocateMemory(uint64_t size)
+{
+	return ExAllocatePool(NonPagedPool, 0x1000);
+}
+
+void* GetDriverBaseAddress(LPCSTR DriverName, uint64_t* ImageSize)
+{
+	uint32_t SizeOfDriverTable = 0;
+	ZwQuerySystemInformation(SystemModuleInformation, NULL, 0, (PULONG)&SizeOfDriverTable);
+
+	auto Modules = (PRTL_PROCESS_MODULES)ExAllocatePool(NonPagedPool, SizeOfDriverTable);
+	if (!Modules)
+	{
+		KernelPrint("Failed to allocate driver table\n");
+		return nullptr;
+	}
+
+	NTSTATUS Code = ZwQuerySystemInformation(SystemModuleInformation, Modules, SizeOfDriverTable, &SizeOfDriverTable);
+	if (!NT_SUCCESS(Code))
+	{
+		KernelPrint("Failed to retrieve driver table with code: %lu\n", Code);
+		return nullptr;
+	}
+
+	PRTL_PROCESS_MODULE_INFORMATION LoadedDrivers = Modules->Modules;
+
+	void* BaseAddress = 0;
+	for (uint64_t i = 0; i < Modules->NumberOfModules; i++)
+	{
+		if (!strcmp(DriverName, (LPCSTR)LoadedDrivers[i].FullPathName))
+		{
+			BaseAddress = LoadedDrivers[i].ImageBase;
+			*ImageSize = LoadedDrivers[i].ImageSize;
+		}
+	}
+	ExFreePool(Modules);
+	return BaseAddress;
+}
+
+void* GetSystemExport(LPCSTR DriverName, LPCSTR RoutineName)
+{
+	uint64_t ImageSize = 0;
+	return RtlFindExportedRoutineByName(GetDriverBaseAddress(DriverName, &ImageSize), RoutineName);
+}
+
+void* GetSystemExport(void* BaseAddress, LPCSTR RoutineName)
+{
+	return RtlFindExportedRoutineByName(BaseAddress, RoutineName);
+}
