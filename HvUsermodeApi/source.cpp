@@ -1,11 +1,7 @@
-#include "Source.hpp"
+#include "source.hpp"
 
 int __stdcall DllMain(HMODULE Module, DWORD CallReason, PVOID)
 {
-	return 0;
-}
 
-int __declspec(dllexport) Shit()
-{
-	return 1 + 1;
+	return 0;
 }
