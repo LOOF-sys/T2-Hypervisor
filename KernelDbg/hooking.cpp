@@ -200,6 +200,48 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 	return Code;
 }
 
+NtQuerySystemInformation_t NtQuerySystemInformationTrampoline;
+NTSTATUS NtQuerySystemInformationHook(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID  SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength)
+{
+	return NtQuerySystemInformationTrampoline(SystemInformationClass, SystemInformation, SystemInformationLength, ReturnLength);
+}
+
+NtQueryInformationProcess_t NtQueryInformationProcessTrampoline;
+NTSTATUS NtQueryInformationProcessHook(HANDLE ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, PVOID ProcessInformation, ULONG ProcessInformationLength, PULONG ReturnLength)
+{
+	return NtQueryInformationProcessTrampoline(ProcessHandle, ProcessInformationClass, ProcessInformation, ProcessInformationLength, ReturnLength);
+}
+
+NtOpenProcess_t NtOpenProcessTrampoline;
+NTSTATUS NtOpenProcessHook(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PCLIENT_ID ClientId)
+{
+	return NtOpenProcessTrampoline(ProcessHandle, DesiredAccess, ObjectAttributes, ClientId);
+}
+
+NtSetContextThread_t NtSetContextThreadTrampoline;
+NTSTATUS NtSetContextThreadHook(HANDLE Thread, PCONTEXT Context)
+{
+	return NtSetContextThreadTrampoline(Thread, Context);
+}
+
+NtGetContextThread_t NtGetContextThreadTrampoline;
+NTSTATUS NtGetContextThreadHook(HANDLE Thread, PCONTEXT Context)
+{
+	return NtGetContextThreadTrampoline(Thread, Context);
+}
+
+NtSetInformationThread_t NtSetInformationThreadTrampoline;
+NTSTATUS NtSetInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength)
+{
+	return NtSetInformationThreadTrampoline(ThreadHandle, ThreadInformationClass, ThreadInformation, ThreadInformationLength);
+}
+
+NtSystemDebugControl_t NtSystemDebugControlTrampoline;
+NTSTATUS NtSystemDebugControlHook(SYSDBG_COMMAND Command, PVOID InputBuffer, ULONG InputBufferLength, PVOID  OutputBuffer, ULONG OutputBufferLength, PULONG ReturnLength)
+{
+	return NtSystemDebugControlTrampoline(Command, InputBuffer, InputBufferLength, OutputBuffer, OutputBufferLength, ReturnLength);
+}
+
 // no dynamic hooks because that's reserved for private projects
 bool Hooking_CreateAllHooks()
 {
@@ -235,5 +277,11 @@ bool Hooking_CreateAllHooks()
 	auto NtQuerySystemInformation = (NtQuerySystemInformation_t)(GetSystemExport((void*)ntoskrnl, "NtQuerySystemInformation"));
 	CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
 	CreateHook(CmOpenKey, (void*)CmOpenKeyHook, (void**)&CmOpenKeyTrampoline, (PBYTE)CmOpenKeyBytes, sizeof(CmOpenKeyBytes));
+	CreateHook(NtQuerySystemInformation, (void*)NtQuerySystemInformationHook, (void**)&NtQuerySystemInformationTrampoline, (PBYTE)NtQuerySystemInformationBytes, sizeof(NtQuerySystemInformationBytes));
+	CreateHook(NtOpenProcess, (void*)NtOpenProcessHook, (void**)&NtOpenProcessTrampoline, (PBYTE)NtOpenProcessBytes, sizeof(NtOpenProcessBytes));
+	CreateHook(NtSetInformationThread, (void*)NtSetInformationThreadHook, (void**)&NtSetInformationThreadTrampoline, (PBYTE)NtSetInformationThreadBytes, sizeof(NtSetInformationThreadBytes));
+	CreateHook(NtQueryInformationProcess, (void*)NtQueryInformationProcessHook, (void**)&NtQueryInformationProcessTrampoline, (PBYTE)NtQueryInformationProcessBytes, sizeof(NtQueryInformationProcessBytes));
+	CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
+	CreateHook(NtSystemDebugControl, (void*)NtSystemDebugControlHook, (void**)&NtSystemDebugControlTrampoline, (PBYTE)NtSystemDebugControlBytes, sizeof(NtSystemDebugControlBytes));
 	return true;
 }

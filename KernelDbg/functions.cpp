@@ -25,7 +25,6 @@ void* GetDriverBaseAddress(LPCSTR DriverName, uint64_t* ImageSize)
 	}
 	
 	PRTL_PROCESS_MODULE_INFORMATION LoadedDrivers = Modules->Modules;
-
 	void* BaseAddress = 0;
 	for (uint64_t i = 0; i < Modules->NumberOfModules; i++)
 	{
