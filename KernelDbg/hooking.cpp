@@ -125,7 +125,6 @@ NTSTATUS NtQueryValueKeyHook(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VA
 	}
 	else return Code;
 
-
 	if (length >= sizeof(L"INTEL  - 6040000") - 2 && !memcmp(data, L"INTEL  - 6040000", sizeof(L"INTEL  - 6040000") - 2))
 	{
 		memcpy(data, L"ALASKA - 1072009", sizeof(L"ALASKA - 1072009") - 2);
@@ -192,6 +191,17 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 		return STATUS_OBJECT_NAME_NOT_FOUND;
 	}
 	wchar_t* string_find = wstrstr(KeyPath, (wchar_t*)L"SystemStartOptions");
+	if (string_find)
+	{
+		ZwClose(*KeyHandle);
+		return STATUS_OBJECT_NAME_NOT_FOUND;
+	}
+	if (!memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
+	{
+		ZwClose(*KeyHandle);
+		return STATUS_OBJECT_NAME_NOT_FOUND;
+	}
+	string_find = wstrstr(KeyPath, (wchar_t*)L"TestMode");
 	if (string_find)
 	{
 		ZwClose(*KeyHandle);
