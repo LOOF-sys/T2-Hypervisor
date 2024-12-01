@@ -56,7 +56,7 @@ _disable endp
 _syscall proc
 	; setup & check for valid syscall number using windows reserved slot
 	swapgs
-	mov r12, 0x7000
+	mov r12, 7000h
 	cmp rax, r12
 	jae condition1
 	
@@ -65,7 +65,7 @@ _syscall proc
 	
 	; rax >= 0x7000
 	condition1:
-	mov r12, 0x7100
+	mov r12, 7100h
 	cmp rax, r12
 	jbe detour
 	
@@ -74,9 +74,9 @@ _syscall proc
 	
 	; rax <= 0x7100
 	detour:
-	mov r12, SYSCALL_DETOUR_ADDRESS
-	mov [gs:16], rsp ; store original rsp
-	mov rsp, [gs:424] ; use windows syscall stack
+	mov r12, [SYSCALL_DETOUR_ADDRESS]
+	mov gs:[10h], rsp ; store original rsp
+	mov rsp, gs:[1A8h] ; use windows syscall stack
 	push rcx
 	push r10
 	push r11
@@ -86,7 +86,7 @@ _syscall proc
 	pop r11
 	pop r10
 	pop rcx
-	mov rsp, [gs:16]
+	mov rsp, gs:[10h]
 	swapgs
 	sysret
 	

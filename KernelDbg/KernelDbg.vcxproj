@@ -129,7 +129,6 @@
     <ClCompile Include="patchguard.cpp" />
     <ClCompile Include="source.cpp" />
     <ClCompile Include="spoofer.cpp" />
-    <ClCompile Include="syscalls.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="functions.hpp" />
@@ -137,7 +136,6 @@
     <ClInclude Include="patchguard.hpp" />
     <ClInclude Include="source.hpp" />
     <ClInclude Include="spoofer.hpp" />
-    <ClInclude Include="syscalls.hpp" />
   </ItemGroup>
   <ItemGroup>
     <MASM Include="kdsource.asm">

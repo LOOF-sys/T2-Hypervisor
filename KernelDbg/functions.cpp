@@ -38,15 +38,15 @@ void* GetDriverBaseAddress(LPCSTR DriverName, uint64_t* ImageSize)
 	return BaseAddress;
 }
 
-void* GetSystemExport(LPCSTR DriverName, LPCSTR RoutineName)
+// Multi-Byte string to Wide-Character string
+uint64_t mbstowcs(wchar_t* dest, const char* src)
 {
-	uint64_t ImageSize = 0;
-	return RtlFindExportedRoutineByName(GetDriverBaseAddress(DriverName, &ImageSize), RoutineName);
-}
-
-void* GetSystemExport(void* BaseAddress, LPCSTR RoutineName)
-{
-	return RtlFindExportedRoutineByName(BaseAddress, RoutineName);
+	for (uint64_t i = 0; i < 0xFFFF; i++)
+	{
+		if (src[i]) dest[i] = src[i];
+		else return (i * 2) - 2; // returns size in bytes not index
+	}
+	return 0x1FFFE; // 0xFFFF * 2
 }
 
 void wprintf(wchar_t* string)
@@ -56,6 +56,79 @@ void wprintf(wchar_t* string)
 		if (!string[i]) break;
 		KernelPrint("%c", string[i]);
 	}
+}
+
+// offsets retrieved from windows symbols for ntoskrnl
+PEPROCESS GetProcessByName(const char* ProcessName)
+{
+	uint32_t SizeInBytes = 0;
+	NTSTATUS Code = ZwQuerySystemInformation(SystemProcessInformation, nullptr, 0, &SizeInBytes);
+	if (Code != STATUS_INFO_LENGTH_MISMATCH)
+	{
+		KernelPrint("Failed to obtain process info size");
+		return nullptr;
+	}
+
+	auto Processes = (PSYSTEM_PROCESS_INFORMATION)ExAllocatePool(NonPagedPool, SizeInBytes);
+	if (!Processes)
+	{
+		KernelPrint("Failed to allocate pages required\n");
+		return nullptr;
+	}
+	
+	Code = ZwQuerySystemInformation(SystemProcessInformation, Processes, SizeInBytes, NULL);
+	if (!NT_SUCCESS(Code))
+	{
+		KernelPrint("Failed to get process information\n");
+		return nullptr;
+	}
+
+	uint64_t ProcessId = 0;
+	wchar_t* UnicodeProcessName = (wchar_t*)ExAllocatePool(NonPagedPool, 0x1000);
+	if (!UnicodeProcessName)
+	{
+		KernelPrint("Failed to allocate pages for name\n");
+		return nullptr;
+	}
+
+	uint32_t length = mbstowcs(UnicodeProcessName, ProcessName);
+	PSYSTEM_PROCESS_INFORMATION Entry = Processes;
+	while (Entry->NextEntryOffset)
+	{
+		if (Entry->ImageName.Buffer && !memcmp(Entry->ImageName.Buffer, UnicodeProcessName, length)) // test this code and find crash reason (its on memcmp)
+		{
+			ProcessId = (uint64_t)Entry->UniqueProcessId;
+			break;
+		}
+		Entry = (PSYSTEM_PROCESS_INFORMATION)((uint64_t)Entry + Entry->NextEntryOffset);
+	}
+
+	if (!ProcessId)
+	{
+		KernelPrint("Process not found\n");
+		return nullptr;
+	}
+
+	PEPROCESS FirstSystemProcess = PsInitialSystemProcess;
+	PEPROCESS process = FirstSystemProcess;
+	do
+	{
+		auto ThisProcessId = *(uint64_t*)((uint64_t)process + 0x440);
+		if (ThisProcessId == ProcessId) return process;
+		process = (PEPROCESS)((uint64_t)((PLIST_ENTRY)((uint64_t)process + 0x448))->Flink - 0x448);
+	} while (process != FirstSystemProcess);
+	return nullptr;
+}
+
+void* GetSystemExport(LPCSTR DriverName, LPCSTR RoutineName)
+{
+	uint64_t ImageSize = 0;
+	return RtlFindExportedRoutineByName(GetDriverBaseAddress(DriverName, &ImageSize), RoutineName);
+}
+
+void* GetSystemExport(void* BaseAddress, LPCSTR RoutineName)
+{
+	return RtlFindExportedRoutineByName(BaseAddress, RoutineName);
 }
 
 uint64_t wstrlen(wchar_t* string)

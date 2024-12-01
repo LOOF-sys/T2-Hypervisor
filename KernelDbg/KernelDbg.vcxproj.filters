@@ -7,9 +7,6 @@
     <Filter Include="source\spoofer">
       <UniqueIdentifier>{712b53a3-6b1f-414a-a25b-4febc290b0ef}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\syscalls">
-      <UniqueIdentifier>{88764b18-be24-4377-a6ff-3aa3231e80fc}</UniqueIdentifier>
-    </Filter>
     <Filter Include="source\hooks">
       <UniqueIdentifier>{761509cb-f7d8-4089-aa53-2dd2758dc713}</UniqueIdentifier>
     </Filter>
@@ -30,9 +27,6 @@
     <ClInclude Include="spoofer.hpp">
       <Filter>source\spoofer</Filter>
     </ClInclude>
-    <ClInclude Include="syscalls.hpp">
-      <Filter>source\syscalls</Filter>
-    </ClInclude>
     <ClInclude Include="hooking.hpp">
       <Filter>source\hooks</Filter>
     </ClInclude>
@@ -49,9 +43,6 @@
     </ClCompile>
     <ClCompile Include="spoofer.cpp">
       <Filter>source\spoofer</Filter>
-    </ClCompile>
-    <ClCompile Include="syscalls.cpp">
-      <Filter>source\syscalls</Filter>
     </ClCompile>
     <ClCompile Include="hooking.cpp">
       <Filter>source\hooks</Filter>

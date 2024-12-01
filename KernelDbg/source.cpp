@@ -2,6 +2,7 @@
 #include "patchguard.hpp"
 #include "spoofer.hpp"
 #include "hooking.hpp"
+#include "functions.hpp"
 
 HANDLE Thread = {};
 void MainFunction(PVOID)

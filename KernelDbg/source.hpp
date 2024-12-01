@@ -59,6 +59,13 @@ extern "C"
     NTKERNELAPI NTSTATUS ZwQuerySystemInformation(ULONG InfoClass, PVOID Buffer, ULONG Length, PULONG ReturnLength);
     NTKERNELAPI PPEB PsGetProcessPeb(PKPROCESS Process);
     NTKERNELAPI NTSTATUS NTAPI MmCopyVirtualMemory(PKPROCESS SourceProcess, PVOID SourceAddress, PKPROCESS TargetProcess, PVOID TargetAddress, SIZE_T BufferSize, KPROCESSOR_MODE PreviousMode, PSIZE_T ReturnSize);
+	NTSTATUS WINAPI ZwQueryInformationProcess(
+		_In_      HANDLE           ProcessHandle,
+		_In_      PROCESSINFOCLASS ProcessInformationClass,
+		_Out_     PVOID            ProcessInformation,
+		_In_      ULONG            ProcessInformationLength,
+		_Out_opt_ PULONG           ReturnLength
+	);
 }
 
 using PPS_POST_PROCESS_INIT_ROUTINE = void(__stdcall*)();
@@ -189,3 +196,17 @@ typedef enum _SYSTEM_INFORMATION_CLASS
 	SystemCallTimeInformation,
 	SystemModuleInformation
 } SYSTEM_INFORMATION_CLASS, * PSYSTEM_INFORMATION_CLASS;
+
+// PEPROCESS members
+#define PEPROCESS_THREAD_LIST_HEAD 0x5E0
+#define PEPROCESS_ACTIVE_THREADS 0x5F0
+
+// ETHREAD structure members
+#define ETHREAD_THREAD_LIST_ENTRY 0x4E8
+#define ETHREAD_WIN32STARTADDRESS 0x4D0
+#define ETHREAD_CREATION_TIME 0x430
+#define ETHREAD_FLAGS 0x510
+#define ETHREAD_CID_THREAD_ID 0x480
+
+// KTHREAD structure members
+#define KTHREAD_THREAD_LIST_ENTRY 0x2F8

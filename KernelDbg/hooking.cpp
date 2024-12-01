@@ -15,7 +15,8 @@ using CmOpenKey_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredA
 using NtOpenKeyEx_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions);
 using NtOpenKey_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes);
 using NtQuerySystemInformation_t = NTSTATUS(__stdcall*)(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID  SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength);
-
+using NtCreateFile_t = NTSTATUS(__stdcall*)(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PIO_STATUS_BLOCK IoStatusBlock, PLARGE_INTEGER AllocationSize, ULONG FileAttributes, ULONG ShareAccess, ULONG CreateDisposition, ULONG CreateOptions, PVOID EaBuffer, ULONG EaLength);
+using NtWriteFile_t = NTSTATUS(__stdcall*)(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRoutine, PVOID ApcContext, PIO_STATUS_BLOCK IoStatusBlock, PVOID Buffer, ULONG Length, PLARGE_INTEGER ByteOffset, PULONG Key);
 
 struct ExitRoutine_t
 {
@@ -64,14 +65,16 @@ void CreateHook(void* Address, void* Detour, void** Trampoline, PBYTE Instructio
 }
 
 /* Targets
-* NtQueryValueKey // ntoskrnl.sys + 0x623AA0
-* NtOpenProcess // ntoskrnl.sys + 0x6D79B0
-* NtQueryInformationProcess // ntoskrnl.sys + 0x6570F0
-* NtQuerySystemInformation // ntoskrnl.sys + 0x5EE3E0
-* NtSystemDebugControl // ntoskrnl.sys + 0x7D1F90
-* NtSetInformationThread // ntoskrnl.sys + 0x619B90
-* NtSetContextThread // ntoskrnl.sys + 0x90E180
-* NtGetContextThread // ntoskrnl.sys + 0x6FF130
+* NtWriteFile // ntoskrnl.sys + 0x5EB010 [hooked]
+* NtCreateFile // ntoskrnl.sys + 0x616A10 [hooked]
+* NtQueryValueKey // ntoskrnl.sys + 0x623AA0 [hooked]
+* NtOpenProcess // ntoskrnl.sys + 0x6D79B0 [hooked]
+* NtQueryInformationProcess // ntoskrnl.sys + 0x6570F0 [hooked]
+* NtQuerySystemInformation // ntoskrnl.sys + 0x5EE3E0 [hooked]
+* NtSystemDebugControl // ntoskrnl.sys + 0x7D1F90 [hooked]
+* NtSetInformationThread // ntoskrnl.sys + 0x619B90 [hooked]
+* NtSetContextThread // ntoskrnl.sys + 0x90E180 [hooked]
+* NtGetContextThread // ntoskrnl.sys + 0x6FF130 [hooked]
 * NtUserFindWindowEx // win32k.sys + 0x59C0
 * NtUserEnumDisplayDevices // win32k.sys + 0xE600
 * NtUserDisplayConfigGetDeviceInfo (probably idk for sure) // win32k.sys + 0xE5A8
@@ -91,6 +94,8 @@ uint64_t CmOpenKey_offset = 0x628A00;
 uint64_t NtOpenKey_offset = 0x6D9FE0;
 uint64_t NtOpenKeyEx_offset = 0x6289E0;
 uint64_t NtQuerySystemInformation_offset = 0x5EE3E0;
+uint64_t NtCreateFile_offset = 0x616A10;
+uint64_t NtWriteFile_offset = 0x5EB010;
 
 char NtQueryValueKeyBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
 char NtOpenProcessBytes[] = { 0x48,0x83,0xec, 0x38, 0x65,0x48,0x8b,0x04,0x25,0x88,0x01,0x00,0x00 };
@@ -106,6 +111,8 @@ char CmOpenKeyBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0
 char NtOpenKeyBytes[] = { 0x48,0x83,0xec,0x38,0x48,0x83,0x64,0x24,0x20,0x00,0x45,0x33,0xc9 };
 char NtOpenKeyExBytes[] = { 0x48,0x83,0xec,0x38,0x48,0x83,0x64,0x24,0x20,0x00,0xe8,0x11,0x00,0x00,0x00 };
 char NtQuerySystemInformationBytes[] = {0x40,0x53,0x48,0x83,0xec,0x30,0x45,0x33,0xd2,0x45,0x8b,0xd8};
+char NtCreateFileBytes[] = { 0x48,0x81,0xec,0x88,0x00,0x00,0x00, 0x33, 0xc0  ,0x48,0x89,0x44,0x24,0x78 };
+char NtWriteFileBytes[] = { 0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10 };
 /*
 */
 
@@ -183,7 +190,7 @@ CmOpenKey_t CmOpenKeyTrampoline;
 NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions, int* Unk1)
 {
 	NTSTATUS Code = CmOpenKeyTrampoline(KeyHandle, DesiredAccess, ObjectAttributes, OpenOptions, Unk1);
-	if (!NT_SUCCESS(Code) || ObjectAttributes->ObjectName->Length < 18) return Code;
+	if (!NT_SUCCESS(Code) || (ObjectAttributes->ObjectName && ObjectAttributes->ObjectName->Length < 18)) return Code;
 	wchar_t* KeyPath = ObjectAttributes->ObjectName->Buffer;
 	if (!memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
 	{
@@ -231,18 +238,44 @@ NTSTATUS NtOpenProcessHook(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POB
 NtSetContextThread_t NtSetContextThreadTrampoline;
 NTSTATUS NtSetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 {
+	if (MmIsAddressValid(Context))
+	{
+		__try
+		{
+			Context->Dr0 = 0;
+			Context->Dr1 = 0;
+		} __except (EXCEPTION_EXECUTE_HANDLER)
+		{
+			return NtSetContextThreadTrampoline(Thread, Context);
+		}
+	}
 	return NtSetContextThreadTrampoline(Thread, Context);
 }
 
+HANDLE ThreadDebugRegisters = {};
 NtGetContextThread_t NtGetContextThreadTrampoline;
 NTSTATUS NtGetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 {
-	return NtGetContextThreadTrampoline(Thread, Context);
+	NTSTATUS Code = NtGetContextThreadTrampoline(Thread, Context);
+	if (!NT_SUCCESS(Code)) return Code;
+	__try
+	{
+		Context->Dr0 = 0;
+		Context->Dr1 = 0;
+		Context->Dr2 = 0;
+		Context->Dr3 = 0;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return Code;
+	}
+	return Code;
 }
 
 NtSetInformationThread_t NtSetInformationThreadTrampoline;
 NTSTATUS NtSetInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength)
 {
+	if (ThreadInformationClass == ThreadHideFromDebugger && !ThreadInformationLength) return STATUS_SUCCESS;
 	return NtSetInformationThreadTrampoline(ThreadHandle, ThreadInformationClass, ThreadInformation, ThreadInformationLength);
 }
 
@@ -250,6 +283,44 @@ NtSystemDebugControl_t NtSystemDebugControlTrampoline;
 NTSTATUS NtSystemDebugControlHook(SYSDBG_COMMAND Command, PVOID InputBuffer, ULONG InputBufferLength, PVOID  OutputBuffer, ULONG OutputBufferLength, PULONG ReturnLength)
 {
 	return NtSystemDebugControlTrampoline(Command, InputBuffer, InputBufferLength, OutputBuffer, OutputBufferLength, ReturnLength);
+}
+
+NtCreateFile_t NtCreateFileTrampoline;
+NTSTATUS NtCreateFileHook(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PIO_STATUS_BLOCK IoStatusBlock, PLARGE_INTEGER AllocationSize, ULONG FileAttributes, ULONG ShareAccess, ULONG CreateDisposition, ULONG CreateOptions, PVOID EaBuffer, ULONG EaLength)
+{
+	return NtCreateFileTrampoline(FileHandle, DesiredAccess, ObjectAttributes, IoStatusBlock, AllocationSize, FileAttributes, ShareAccess, CreateDisposition, CreateOptions, EaBuffer, EaLength);
+}
+
+NtWriteFile_t NtWriteFileTrampoline;
+NTSTATUS NtWriteFileHook(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRoutine, PVOID ApcContext, PIO_STATUS_BLOCK IoStatusBlock, PVOID Buffer, ULONG Length, PLARGE_INTEGER ByteOffset, PULONG Key)
+{
+	if (FileHandle == (void*)0x4556495244474244 && Buffer && Length > 0 && MmIsAddressValid(Buffer)) // "DBGDRIVE"
+	{
+		PEPROCESS Process = GetProcessByName((LPCSTR)Buffer);
+		if (!Process) return 0xA00; // error code: no process found
+		//KernelPrint("Threads: %lu\n", *(uint32_t*)((uint64_t)Process + PEPROCESS_ACTIVE_THREADS));
+		
+		// EPROCESS->ThreadListHead
+		PLIST_ENTRY ThreadList = ((PLIST_ENTRY)((uint64_t)Process + PEPROCESS_THREAD_LIST_HEAD));
+
+		// Linked lists loop back to the first so List->Flink == Head == Final result
+		PLIST_ENTRY HeadEntry = ThreadList;
+
+		// TheadListHead->Flink - offsetof(ETHREAD, ThreadListEntry)
+		PETHREAD Thread = (PETHREAD)((uint64_t)ThreadList->Flink - ETHREAD_THREAD_LIST_ENTRY); // threads are ETHREAD structure
+		while (ThreadList->Flink && ThreadList->Flink != HeadEntry)
+		{
+			//KernelPrint("Thread Id: %lu\n", *(uint32_t*)((uint64_t)Thread + ETHREAD_CID_THREAD_ID));
+
+			// Thread->Flags &= ~0x4ul // disables ThreadHideFromDebugger
+			*(uint32_t*)((uint64_t)Thread + ETHREAD_FLAGS) &= ~(4ul);
+			ThreadList = ThreadList->Flink;
+
+			// Thread = ThreadList - offsetof(ETHREAD, ThreadListEntry)
+			Thread = (PETHREAD)((uint64_t)ThreadList - ETHREAD_THREAD_LIST_ENTRY);
+		}
+	}
+	return NtWriteFileTrampoline(FileHandle, Event, ApcRoutine, ApcContext, IoStatusBlock, Buffer, Length, ByteOffset, Key);
 }
 
 // no dynamic hooks because that's reserved for private projects
@@ -285,6 +356,8 @@ bool Hooking_CreateAllHooks()
 	auto NtOpenKey = (NtOpenKey_t)(ntoskrnl + NtOpenKey_offset);
 	auto NtOpenKeyEx = (NtOpenKeyEx_t)(ntoskrnl + NtOpenKeyEx_offset);
 	auto NtQuerySystemInformation = (NtQuerySystemInformation_t)(GetSystemExport((void*)ntoskrnl, "NtQuerySystemInformation"));
+	auto NtCreateFileFunction = (NtCreateFile_t)(GetSystemExport((void*)ntoskrnl, "NtCreateFile"));
+	auto NtWriteFileFunction = (NtWriteFile_t)(GetSystemExport((void*)ntoskrnl, "NtWriteFile"));
 	CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
 	CreateHook(CmOpenKey, (void*)CmOpenKeyHook, (void**)&CmOpenKeyTrampoline, (PBYTE)CmOpenKeyBytes, sizeof(CmOpenKeyBytes));
 	CreateHook(NtQuerySystemInformation, (void*)NtQuerySystemInformationHook, (void**)&NtQuerySystemInformationTrampoline, (PBYTE)NtQuerySystemInformationBytes, sizeof(NtQuerySystemInformationBytes));
@@ -293,5 +366,9 @@ bool Hooking_CreateAllHooks()
 	CreateHook(NtQueryInformationProcess, (void*)NtQueryInformationProcessHook, (void**)&NtQueryInformationProcessTrampoline, (PBYTE)NtQueryInformationProcessBytes, sizeof(NtQueryInformationProcessBytes));
 	CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
 	CreateHook(NtSystemDebugControl, (void*)NtSystemDebugControlHook, (void**)&NtSystemDebugControlTrampoline, (PBYTE)NtSystemDebugControlBytes, sizeof(NtSystemDebugControlBytes));
+	CreateHook(NtCreateFileFunction, (void*)NtCreateFileHook, (void**)&NtCreateFileTrampoline, (PBYTE)NtCreateFileBytes, sizeof(NtCreateFileBytes));
+	CreateHook(NtWriteFileFunction, (void*)NtWriteFileHook, (void**)&NtWriteFileTrampoline, (PBYTE)NtWriteFileBytes, sizeof(NtWriteFileBytes));
+	CreateHook(NtGetContextThread, (void*)NtGetContextThreadHook, (void**)&NtGetContextThreadTrampoline, (PBYTE)NtGetContextThreadBytes, sizeof(NtGetContextThreadBytes));
+	CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
 	return true;
 }
