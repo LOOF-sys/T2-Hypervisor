@@ -17,6 +17,13 @@ using NtOpenKey_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredA
 using NtQuerySystemInformation_t = NTSTATUS(__stdcall*)(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID  SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength);
 using NtCreateFile_t = NTSTATUS(__stdcall*)(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PIO_STATUS_BLOCK IoStatusBlock, PLARGE_INTEGER AllocationSize, ULONG FileAttributes, ULONG ShareAccess, ULONG CreateDisposition, ULONG CreateOptions, PVOID EaBuffer, ULONG EaLength);
 using NtWriteFile_t = NTSTATUS(__stdcall*)(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRoutine, PVOID ApcContext, PIO_STATUS_BLOCK IoStatusBlock, PVOID Buffer, ULONG Length, PLARGE_INTEGER ByteOffset, PULONG Key);
+using NtLockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToLock, ULONG MapType);
+using NtUnlockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToUnlock, ULONG MapType);
+
+NtLockVirtualMemory_t _NtLockVirtualMemory;
+NtUnlockVirtualMemory_t _NtUnlockVirtualMemory;
+NTSTATUS __stdcall NtLockVirtualMemory(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToLock, ULONG MapType) {return _NtLockVirtualMemory(ProcessHandle, BaseAddress, NumberOfBytesToLock, MapType);}
+NTSTATUS __stdcall NtUnlockVirtualMemory(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToLock, ULONG MapType) { return _NtUnlockVirtualMemory(ProcessHandle, BaseAddress, NumberOfBytesToLock, MapType); }
 
 struct ExitRoutine_t
 {
@@ -96,6 +103,8 @@ uint64_t NtOpenKeyEx_offset = 0x6289E0;
 uint64_t NtQuerySystemInformation_offset = 0x5EE3E0;
 uint64_t NtCreateFile_offset = 0x616A10;
 uint64_t NtWriteFile_offset = 0x5EB010;
+uint64_t NtLockVirtualMemory_offset = 0x2DDCE0;
+uint64_t NtUnlockVirtualMemory_offset = 0x277A10;
 
 char NtQueryValueKeyBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
 char NtOpenProcessBytes[] = { 0x48,0x83,0xec, 0x38, 0x65,0x48,0x8b,0x04,0x25,0x88,0x01,0x00,0x00 };
@@ -189,36 +198,62 @@ NTSTATUS NtQueryValueKeyHook(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VA
 CmOpenKey_t CmOpenKeyTrampoline;
 NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions, int* Unk1)
 {
+	// retrieve the information to modify it post-retrieval
 	NTSTATUS Code = CmOpenKeyTrampoline(KeyHandle, DesiredAccess, ObjectAttributes, OpenOptions, Unk1);
-	if (!NT_SUCCESS(Code) || (ObjectAttributes->ObjectName && ObjectAttributes->ObjectName->Length < 18)) return Code;
-	wchar_t* KeyPath = ObjectAttributes->ObjectName->Buffer;
-	if (!memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
+
+	// check if string is small enough to match up with anything blacklisted
+	if (!NT_SUCCESS(Code) || !ObjectAttributes->ObjectName || (ObjectAttributes->ObjectName && ObjectAttributes->ObjectName->Length < 18)) return Code;
+
+	// make sure the address is valid
+	if (MmIsAddressValid(ObjectAttributes->ObjectName->Buffer))
 	{
-		ZwClose(*KeyHandle);
-		return STATUS_OBJECT_NAME_NOT_FOUND;
-	}
-	wchar_t* string_find = wstrstr(KeyPath, (wchar_t*)L"SystemStartOptions");
-	if (string_find)
-	{
-		ZwClose(*KeyHandle);
-		return STATUS_OBJECT_NAME_NOT_FOUND;
-	}
-	if (!memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
-	{
-		ZwClose(*KeyHandle);
-		return STATUS_OBJECT_NAME_NOT_FOUND;
-	}
-	string_find = wstrstr(KeyPath, (wchar_t*)L"TestMode");
-	if (string_find)
-	{
-		ZwClose(*KeyHandle);
-		return STATUS_OBJECT_NAME_NOT_FOUND;
+		// get length before anything
+		uint16_t Length = ObjectAttributes->ObjectName->MaximumLength;
+
+		// lock the pages in memory to prevent a crash
+		PMDL Mdl = {};
+		auto KeyPath = (wchar_t*)LockPagesAndCreateMapping(&Mdl, ObjectAttributes->ObjectName->Buffer, Length);
+		if (!KeyPath) return Code;
+
+		// check for port debugging string checks
+		if (!memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
+		{
+			ZwClose(*KeyHandle);
+			UnlockAndFreeMappedPages(Mdl, KeyPath);
+			return STATUS_OBJECT_NAME_NOT_FOUND;
+		}
+
+		wchar_t* string_find = swstrstr(KeyPath, (wchar_t*)L"SystemStartOptions", Length / sizeof(wchar_t));
+		if (string_find)
+		{
+			ZwClose(*KeyHandle);
+			UnlockAndFreeMappedPages(Mdl, KeyPath);
+			return STATUS_OBJECT_NAME_NOT_FOUND;
+		}
+
+		// check for test mode string checks
+		if (!memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
+		{
+			ZwClose(*KeyHandle);
+			UnlockAndFreeMappedPages(Mdl, KeyPath);
+			return STATUS_OBJECT_NAME_NOT_FOUND;
+		}
+
+		string_find = swstrstr(KeyPath, (wchar_t*)L"TestMode", Length / sizeof(wchar_t));
+		if (string_find)
+		{
+			ZwClose(*KeyHandle);
+			UnlockAndFreeMappedPages(Mdl, KeyPath);
+			return STATUS_OBJECT_NAME_NOT_FOUND;
+		}
+
+		UnlockAndFreeMappedPages(Mdl, KeyPath);
 	}
 	return Code;
 }
 
 NtQuerySystemInformation_t NtQuerySystemInformationTrampoline;
-NTSTATUS NtQuerySystemInformationHook(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID  SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength)
+NTSTATUS NtQuerySystemInformationHook(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength)
 {
 	return NtQuerySystemInformationTrampoline(SystemInformationClass, SystemInformation, SystemInformationLength, ReturnLength);
 }
@@ -240,35 +275,59 @@ NTSTATUS NtSetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 {
 	if (MmIsAddressValid(Context))
 	{
-		__try
-		{
-			Context->Dr0 = 0;
-			Context->Dr1 = 0;
-		} __except (EXCEPTION_EXECUTE_HANDLER)
-		{
-			return NtSetContextThreadTrampoline(Thread, Context);
-		}
+		// lock the pages in memory and prevent a crash
+		PMDL Mdl = {};
+		void* VirtualAddress = LockPagesAndCreateMapping(&Mdl, Context, sizeof(CONTEXT));
+		if (!VirtualAddress) goto error;
+		Context = (PCONTEXT)VirtualAddress;
+
+		// done to circumvent the CPL check when using KM functions to allow kernel buffers
+		PKTHREAD KThread = KeGetCurrentThread();
+		uint8_t PreviousMode = *(uint8_t*)((uint64_t)KThread + 0x232);
+		*(uint8_t*)((uint64_t)KThread + 0x232) = KernelMode; // Thread->PreviousMode = KernelMode
+		
+		// prevents detection from writing into usermode buffers
+		CONTEXT ContextClone = {};
+		memcpy(&ContextClone, Context, sizeof(CONTEXT));
+		ContextClone.ContextFlags &= ~0x10ul; // remove debug flag
+		ContextClone.Dr0 = 0; // doesnt matter what value is set it will always be zero
+		ContextClone.Dr1 = 0;
+		ContextClone.Dr2 = 0;
+		ContextClone.Dr3 = 0;
+		ContextClone.Dr6 = 0;
+		ContextClone.Dr7 = 0;
+
+		// return and revert the CPL
+		UnlockAndFreeMappedPages(Mdl, Context);
+		NTSTATUS Code = NtSetContextThreadTrampoline(Thread, &ContextClone);
+		*(uint8_t*)((uint64_t)KThread + 0x232) = PreviousMode; // Thread->PreviousMode = previous CPL
+		return Code;
 	}
+	error:
 	return NtSetContextThreadTrampoline(Thread, Context);
 }
 
-HANDLE ThreadDebugRegisters = {};
 NtGetContextThread_t NtGetContextThreadTrampoline;
 NTSTATUS NtGetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 {
+	// get results before modifying them
 	NTSTATUS Code = NtGetContextThreadTrampoline(Thread, Context);
 	if (!NT_SUCCESS(Code)) return Code;
-	__try
+
+	// lock the pages in memory to prevent a crash
+	PMDL Mdl = {};
+	Context = (PCONTEXT)LockPagesAndCreateMapping(&Mdl, Context, sizeof(CONTEXT));
+	if (!Context) return Code;
+	if (Context->ContextFlags & 0x10) // querying debug flags
 	{
-		Context->Dr0 = 0;
+		Context->Dr0 = 0; // from usermode the process thats being debugged as a whole no threads in that process can change each others debug registers (preventing debug register logic checks)
 		Context->Dr1 = 0;
 		Context->Dr2 = 0;
 		Context->Dr3 = 0;
+		Context->Dr6 = 0;
+		Context->Dr7 = 0;
 	}
-	__except (EXCEPTION_EXECUTE_HANDLER)
-	{
-		return Code;
-	}
+	UnlockAndFreeMappedPages(Mdl, Context);
 	return Code;
 }
 
@@ -276,6 +335,35 @@ NtSetInformationThread_t NtSetInformationThreadTrampoline;
 NTSTATUS NtSetInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength)
 {
 	if (ThreadInformationClass == ThreadHideFromDebugger && !ThreadInformationLength) return STATUS_SUCCESS;
+	if (ThreadInformationClass == ThreadWow64Context && ThreadInformation && ThreadInformationLength == sizeof(WOW64_CONTEXT) && MmIsAddressValid(ThreadInformation))
+	{
+		// lock the pages in memory to prevent a crash
+		PMDL Mdl = {};
+		void* VirtualAddress = LockPagesAndCreateMapping(&Mdl, ThreadInformation, ThreadInformationLength);
+		if (!VirtualAddress) goto error;
+		ThreadInformation = VirtualAddress;
+
+		// create a kernel stack buffer to avoid read/write page faults on the pages (even though they are locked)
+		WOW64_CONTEXT Context = {};
+		memcpy(&Context, ThreadInformation, sizeof(WOW64_CONTEXT));
+		UnlockAndFreeMappedPages(Mdl, ThreadInformation);
+		Context.ContextFlags &= ~(0x10ul);
+		Context.Dr0 = 0;
+		Context.Dr1 = 0;
+		Context.Dr2 = 0;
+		Context.Dr3 = 0;
+		Context.Dr6 = 0;
+		Context.Dr7 = 0;
+
+		// change the execution mode to kernel mode then back to usermode to allow the kernel buffer to pass
+		PKTHREAD KThread = KeGetCurrentThread();
+		uint8_t PreviousMode = *(uint8_t*)((uint64_t)KThread + 0x232);
+		*(uint8_t*)((uint64_t)KThread + 0x232) = KernelMode; // Thread->PreviousMode = KernelMode
+		NTSTATUS Code = NtSetInformationThreadTrampoline(ThreadHandle, ThreadInformationClass, &Context, ThreadInformationLength);
+		*(uint8_t*)((uint64_t)KThread + 0x232) = PreviousMode; // Thread->PreviousMode = PreviousMode
+		return Code;
+	}
+	error:
 	return NtSetInformationThreadTrampoline(ThreadHandle, ThreadInformationClass, ThreadInformation, ThreadInformationLength);
 }
 
@@ -356,8 +444,10 @@ bool Hooking_CreateAllHooks()
 	auto NtOpenKey = (NtOpenKey_t)(ntoskrnl + NtOpenKey_offset);
 	auto NtOpenKeyEx = (NtOpenKeyEx_t)(ntoskrnl + NtOpenKeyEx_offset);
 	auto NtQuerySystemInformation = (NtQuerySystemInformation_t)(GetSystemExport((void*)ntoskrnl, "NtQuerySystemInformation"));
-	auto NtCreateFileFunction = (NtCreateFile_t)(GetSystemExport((void*)ntoskrnl, "NtCreateFile"));
-	auto NtWriteFileFunction = (NtWriteFile_t)(GetSystemExport((void*)ntoskrnl, "NtWriteFile"));
+	auto NtCreateFile = (NtCreateFile_t)(GetSystemExport((void*)ntoskrnl, "NtCreateFile"));
+	auto NtWriteFile = (NtWriteFile_t)(GetSystemExport((void*)ntoskrnl, "NtWriteFile"));
+	_NtLockVirtualMemory = (NtLockVirtualMemory_t)(ntoskrnl + NtLockVirtualMemory_offset);
+	_NtUnlockVirtualMemory = (NtUnlockVirtualMemory_t)(ntoskrnl + NtUnlockVirtualMemory_offset);
 	CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
 	CreateHook(CmOpenKey, (void*)CmOpenKeyHook, (void**)&CmOpenKeyTrampoline, (PBYTE)CmOpenKeyBytes, sizeof(CmOpenKeyBytes));
 	CreateHook(NtQuerySystemInformation, (void*)NtQuerySystemInformationHook, (void**)&NtQuerySystemInformationTrampoline, (PBYTE)NtQuerySystemInformationBytes, sizeof(NtQuerySystemInformationBytes));
@@ -366,8 +456,8 @@ bool Hooking_CreateAllHooks()
 	CreateHook(NtQueryInformationProcess, (void*)NtQueryInformationProcessHook, (void**)&NtQueryInformationProcessTrampoline, (PBYTE)NtQueryInformationProcessBytes, sizeof(NtQueryInformationProcessBytes));
 	CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
 	CreateHook(NtSystemDebugControl, (void*)NtSystemDebugControlHook, (void**)&NtSystemDebugControlTrampoline, (PBYTE)NtSystemDebugControlBytes, sizeof(NtSystemDebugControlBytes));
-	CreateHook(NtCreateFileFunction, (void*)NtCreateFileHook, (void**)&NtCreateFileTrampoline, (PBYTE)NtCreateFileBytes, sizeof(NtCreateFileBytes));
-	CreateHook(NtWriteFileFunction, (void*)NtWriteFileHook, (void**)&NtWriteFileTrampoline, (PBYTE)NtWriteFileBytes, sizeof(NtWriteFileBytes));
+	CreateHook(NtCreateFile, (void*)NtCreateFileHook, (void**)&NtCreateFileTrampoline, (PBYTE)NtCreateFileBytes, sizeof(NtCreateFileBytes));
+	CreateHook(NtWriteFile, (void*)NtWriteFileHook, (void**)&NtWriteFileTrampoline, (PBYTE)NtWriteFileBytes, sizeof(NtWriteFileBytes));
 	CreateHook(NtGetContextThread, (void*)NtGetContextThreadHook, (void**)&NtGetContextThreadTrampoline, (PBYTE)NtGetContextThreadBytes, sizeof(NtGetContextThreadBytes));
 	CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
 	return true;

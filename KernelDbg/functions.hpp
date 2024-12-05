@@ -12,3 +12,5 @@ wchar_t* findnextline(wchar_t* string);
 uint16_t findnextlinediff(wchar_t* string, bool* newline);
 wchar_t* wmemset(wchar_t* dest, wchar_t c, size_t count);
 PEPROCESS GetProcessByName(const char* ProcessName);
+void* LockPagesAndCreateMapping(MDL** MemoryDescriptorList, void* VirtualAddress, uint64_t Size);
+void UnlockAndFreeMappedPages(PMDL MemoryDescriptorList, void* VirtualAddress);

@@ -5,6 +5,24 @@ void* AllocateMemory(uint64_t size)
 	return ExAllocatePool(NonPagedPool, 0x1000);
 }
 
+void* LockPagesAndCreateMapping(MDL** MemoryDescriptorList, void* VirtualAddress, uint64_t Size)
+{
+	PMDL AllocatedMemoryDescriptorList = IoAllocateMdl(VirtualAddress, Size, false, false, 0);
+	if (!AllocatedMemoryDescriptorList) return nullptr;
+	MmProbeAndLockPages(AllocatedMemoryDescriptorList, KernelMode, IoReadAccess); // documentation says not to do this but it just locks the pages twice so unlock it again
+	void* NewVirtualAddress = MmMapLockedPagesSpecifyCache(AllocatedMemoryDescriptorList, KernelMode, MmNonCached, NULL, false, NormalPagePriority);
+	if (!NT_SUCCESS(MmProtectMdlSystemAddress(AllocatedMemoryDescriptorList, PAGE_READWRITE))) return nullptr;
+	*MemoryDescriptorList = AllocatedMemoryDescriptorList;
+	return NewVirtualAddress;
+}
+
+void UnlockAndFreeMappedPages(PMDL MemoryDescriptorList, void* VirtualAddress)
+{
+	MmUnmapLockedPages(VirtualAddress, MemoryDescriptorList);
+	MmUnlockPages(MemoryDescriptorList);
+	IoFreeMdl(MemoryDescriptorList);
+}
+
 void* GetDriverBaseAddress(LPCSTR DriverName, uint64_t* ImageSize)
 {
 	uint32_t SizeOfDriverTable = 0;
@@ -95,7 +113,7 @@ PEPROCESS GetProcessByName(const char* ProcessName)
 	PSYSTEM_PROCESS_INFORMATION Entry = Processes;
 	while (Entry->NextEntryOffset)
 	{
-		if (Entry->ImageName.Buffer && !memcmp(Entry->ImageName.Buffer, UnicodeProcessName, length)) // test this code and find crash reason (its on memcmp)
+		if (Entry->ImageName.Buffer && !memcmp(Entry->ImageName.Buffer, UnicodeProcessName, length))
 		{
 			ProcessId = (uint64_t)Entry->UniqueProcessId;
 			break;
