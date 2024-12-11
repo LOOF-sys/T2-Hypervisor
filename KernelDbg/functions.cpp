@@ -7,11 +7,18 @@ void* AllocateMemory(uint64_t size)
 
 void* LockPagesAndCreateMapping(MDL** MemoryDescriptorList, void* VirtualAddress, uint64_t Size)
 {
+	if (!MmIsAddressValid(VirtualAddress) || !MmIsAddressValid((void*)((uint64_t)VirtualAddress + Size))) return nullptr;
 	PMDL AllocatedMemoryDescriptorList = IoAllocateMdl(VirtualAddress, Size, false, false, 0);
 	if (!AllocatedMemoryDescriptorList) return nullptr;
 	MmProbeAndLockPages(AllocatedMemoryDescriptorList, KernelMode, IoReadAccess); // documentation says not to do this but it just locks the pages twice so unlock it again
 	void* NewVirtualAddress = MmMapLockedPagesSpecifyCache(AllocatedMemoryDescriptorList, KernelMode, MmNonCached, NULL, false, NormalPagePriority);
-	if (!NT_SUCCESS(MmProtectMdlSystemAddress(AllocatedMemoryDescriptorList, PAGE_READWRITE))) return nullptr;
+	if (!NT_SUCCESS(MmProtectMdlSystemAddress(AllocatedMemoryDescriptorList, PAGE_READWRITE)))
+	{
+		MmUnlockPages(AllocatedMemoryDescriptorList);
+		MmUnmapLockedPages(NewVirtualAddress, AllocatedMemoryDescriptorList);
+		IoFreeMdl(AllocatedMemoryDescriptorList);
+		return nullptr;
+	}
 	*MemoryDescriptorList = AllocatedMemoryDescriptorList;
 	return NewVirtualAddress;
 }

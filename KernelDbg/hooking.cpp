@@ -19,6 +19,7 @@ using NtCreateFile_t = NTSTATUS(__stdcall*)(PHANDLE FileHandle, ACCESS_MASK Desi
 using NtWriteFile_t = NTSTATUS(__stdcall*)(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRoutine, PVOID ApcContext, PIO_STATUS_BLOCK IoStatusBlock, PVOID Buffer, ULONG Length, PLARGE_INTEGER ByteOffset, PULONG Key);
 using NtLockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToLock, ULONG MapType);
 using NtUnlockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToUnlock, ULONG MapType);
+using NtQueryInformationThread_t = NTSTATUS(__stdcall*)(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, PULONG ReturnLength);
 
 NtLockVirtualMemory_t _NtLockVirtualMemory;
 NtUnlockVirtualMemory_t _NtUnlockVirtualMemory;
@@ -122,6 +123,7 @@ char NtOpenKeyExBytes[] = { 0x48,0x83,0xec,0x38,0x48,0x83,0x64,0x24,0x20,0x00,0x
 char NtQuerySystemInformationBytes[] = {0x40,0x53,0x48,0x83,0xec,0x30,0x45,0x33,0xd2,0x45,0x8b,0xd8};
 char NtCreateFileBytes[] = { 0x48,0x81,0xec,0x88,0x00,0x00,0x00, 0x33, 0xc0  ,0x48,0x89,0x44,0x24,0x78 };
 char NtWriteFileBytes[] = { 0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10 };
+char NtQueryInformationThreadBytes[] = { 0x0 };
 /*
 */
 
@@ -204,51 +206,47 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 	// check if string is small enough to match up with anything blacklisted
 	if (!NT_SUCCESS(Code) || !ObjectAttributes->ObjectName || (ObjectAttributes->ObjectName && ObjectAttributes->ObjectName->Length < 18)) return Code;
 
-	// make sure the address is valid
-	if (MmIsAddressValid(ObjectAttributes->ObjectName->Buffer))
+	// get length before anything
+	uint16_t Length = ObjectAttributes->ObjectName->MaximumLength;
+
+	// lock the pages in memory to prevent a crash
+	PMDL Mdl = {};
+	auto KeyPath = (wchar_t*)LockPagesAndCreateMapping(&Mdl, ObjectAttributes->ObjectName->Buffer, Length);
+	if (!KeyPath) return Code;
+
+	// check for port debugging string checks
+	if (!memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
 	{
-		// get length before anything
-		uint16_t Length = ObjectAttributes->ObjectName->MaximumLength;
-
-		// lock the pages in memory to prevent a crash
-		PMDL Mdl = {};
-		auto KeyPath = (wchar_t*)LockPagesAndCreateMapping(&Mdl, ObjectAttributes->ObjectName->Buffer, Length);
-		if (!KeyPath) return Code;
-
-		// check for port debugging string checks
-		if (!memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
-		{
-			ZwClose(*KeyHandle);
-			UnlockAndFreeMappedPages(Mdl, KeyPath);
-			return STATUS_OBJECT_NAME_NOT_FOUND;
-		}
-
-		wchar_t* string_find = swstrstr(KeyPath, (wchar_t*)L"SystemStartOptions", Length / sizeof(wchar_t));
-		if (string_find)
-		{
-			ZwClose(*KeyHandle);
-			UnlockAndFreeMappedPages(Mdl, KeyPath);
-			return STATUS_OBJECT_NAME_NOT_FOUND;
-		}
-
-		// check for test mode string checks
-		if (!memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
-		{
-			ZwClose(*KeyHandle);
-			UnlockAndFreeMappedPages(Mdl, KeyPath);
-			return STATUS_OBJECT_NAME_NOT_FOUND;
-		}
-
-		string_find = swstrstr(KeyPath, (wchar_t*)L"TestMode", Length / sizeof(wchar_t));
-		if (string_find)
-		{
-			ZwClose(*KeyHandle);
-			UnlockAndFreeMappedPages(Mdl, KeyPath);
-			return STATUS_OBJECT_NAME_NOT_FOUND;
-		}
-
+		ZwClose(*KeyHandle);
 		UnlockAndFreeMappedPages(Mdl, KeyPath);
+		return STATUS_OBJECT_NAME_NOT_FOUND;
 	}
+
+	wchar_t* string_find = swstrstr(KeyPath, (wchar_t*)L"SystemStartOptions", Length / sizeof(wchar_t));
+	if (string_find)
+	{
+		ZwClose(*KeyHandle);
+		UnlockAndFreeMappedPages(Mdl, KeyPath);
+		return STATUS_OBJECT_NAME_NOT_FOUND;
+	}
+
+	// check for test mode string checks
+	if (!memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
+	{
+		ZwClose(*KeyHandle);
+		UnlockAndFreeMappedPages(Mdl, KeyPath);
+		return STATUS_OBJECT_NAME_NOT_FOUND;
+	}
+
+	string_find = swstrstr(KeyPath, (wchar_t*)L"TestMode", Length / sizeof(wchar_t));
+	if (string_find)
+	{
+		ZwClose(*KeyHandle);
+		UnlockAndFreeMappedPages(Mdl, KeyPath);
+		return STATUS_OBJECT_NAME_NOT_FOUND;
+	}
+
+	UnlockAndFreeMappedPages(Mdl, KeyPath);
 	return Code;
 }
 
@@ -264,15 +262,27 @@ NTSTATUS NtQueryInformationProcessHook(HANDLE ProcessHandle, PROCESSINFOCLASS Pr
 	return NtQueryInformationProcessTrampoline(ProcessHandle, ProcessInformationClass, ProcessInformation, ProcessInformationLength, ReturnLength);
 }
 
+uint16_t eProtectedProcessIds = 0;
+uint64_t* ProtectedProcessIds = {};
 NtOpenProcess_t NtOpenProcessTrampoline;
 NTSTATUS NtOpenProcessHook(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PCLIENT_ID ClientId)
 {
+	PMDL Mdl = {};
+	auto VirtualAddress = (PCLIENT_ID)LockPagesAndCreateMapping(&Mdl, ClientId, sizeof(CLIENT_ID));
+	if (!VirtualAddress) return NtOpenProcessTrampoline(ProcessHandle, DesiredAccess, ObjectAttributes, ClientId);
+	for (uint64_t i = 0; i < eProtectedProcessIds; i++) if ((uint64_t)VirtualAddress->UniqueProcess == ProtectedProcessIds[i])
+	{
+		UnlockAndFreeMappedPages(Mdl, VirtualAddress);
+		return STATUS_ACCESS_DENIED;
+	}
+	UnlockAndFreeMappedPages(Mdl, VirtualAddress);
 	return NtOpenProcessTrampoline(ProcessHandle, DesiredAccess, ObjectAttributes, ClientId);
 }
 
 NtSetContextThread_t NtSetContextThreadTrampoline;
 NTSTATUS NtSetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 {
+	/*
 	if (MmIsAddressValid(Context))
 	{
 		// lock the pages in memory and prevent a crash
@@ -304,6 +314,8 @@ NTSTATUS NtSetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 		return Code;
 	}
 	error:
+	*/
+	
 	return NtSetContextThreadTrampoline(Thread, Context);
 }
 
@@ -331,10 +343,49 @@ NTSTATUS NtGetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 	return Code;
 }
 
+// ThreadHideFromDebugger Threads
+PETHREAD* THFDThreads = {};
+uint16_t THFDNext = 0;
+NtQueryInformationThread_t NtQueryInformationThreadTrampoline;
+NTSTATUS NtQueryInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, PULONG ReturnLength)
+{
+	NTSTATUS Code = NtQueryInformationThreadTrampoline(ThreadHandle, ThreadInformationClass, ThreadInformation, ThreadInformationLength, ReturnLength);
+	if (!NT_SUCCESS(Code)) return Code; // invalid handles shouldnt pass
+	if (ThreadInformationClass == ThreadHideFromDebugger)
+	{
+		PETHREAD Thread = {};
+		NTSTATUS status = ObReferenceObjectByHandle(ThreadHandle, GENERIC_ALL, *PsThreadType, KernelMode, (void**)&Thread, NULL);
+		if (!NT_SUCCESS(status))
+		{
+			KernelPrint("Somehow failed with code %lu\n", status);
+			return Code;
+		}
+		ObfDereferenceObject(Thread);
+		for (uint64_t i = 0; i < THFDNext; i++)
+		{
+			if (Thread == THFDThreads[i])
+			{
+				if (*(uint64_t*)((uint64_t)Thread + ETHREAD_FLAGS) & 4) *(bool*)ThreadInformation = true; // thread is definitely hidden
+				break;
+			}
+		}
+	}
+	return Code;
+}
+
 NtSetInformationThread_t NtSetInformationThreadTrampoline;
 NTSTATUS NtSetInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength)
 {
-	if (ThreadInformationClass == ThreadHideFromDebugger && !ThreadInformationLength) return STATUS_SUCCESS;
+	if (ThreadInformationClass == ThreadHideFromDebugger && !ThreadInformationLength)
+	{
+		PETHREAD Thread = {};
+		if (!NT_SUCCESS(ObReferenceObjectByHandle(ThreadHandle, GENERIC_ALL, *PsThreadType, KernelMode, (void**)&Thread, NULL))) return STATUS_INVALID_HANDLE;
+		ObfDereferenceObject(Thread);
+		THFDThreads[THFDNext] = Thread;
+		++THFDNext;
+		return STATUS_SUCCESS;
+	}
+	/*
 	if (ThreadInformationClass == ThreadWow64Context && ThreadInformation && ThreadInformationLength == sizeof(WOW64_CONTEXT) && MmIsAddressValid(ThreadInformation))
 	{
 		// lock the pages in memory to prevent a crash
@@ -363,16 +414,22 @@ NTSTATUS NtSetInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadI
 		*(uint8_t*)((uint64_t)KThread + 0x232) = PreviousMode; // Thread->PreviousMode = PreviousMode
 		return Code;
 	}
-	error:
+	*/
 	return NtSetInformationThreadTrampoline(ThreadHandle, ThreadInformationClass, ThreadInformation, ThreadInformationLength);
 }
 
+
+uint16_t BlindedProcessNext = 0;
+uint64_t* BlindedProcesses = {};
 NtSystemDebugControl_t NtSystemDebugControlTrampoline;
-NTSTATUS NtSystemDebugControlHook(SYSDBG_COMMAND Command, PVOID InputBuffer, ULONG InputBufferLength, PVOID  OutputBuffer, ULONG OutputBufferLength, PULONG ReturnLength)
+NTSTATUS NtSystemDebugControlHook(SYSDBG_COMMAND Command, PVOID InputBuffer, ULONG InputBufferLength, PVOID OutputBuffer, ULONG OutputBufferLength, PULONG ReturnLength)
 {
+	auto ProcessId = (uint64_t)PsGetCurrentProcessId();
+	if (Command != SysDbgGetTriageDump && Command != SysDbgGetLiveKernelDump) for (uint64_t i = 0; i < BlindedProcessNext; i++) if (ProcessId == BlindedProcesses[i]) return STATUS_DEBUGGER_INACTIVE;
 	return NtSystemDebugControlTrampoline(Command, InputBuffer, InputBufferLength, OutputBuffer, OutputBufferLength, ReturnLength);
 }
 
+// not in use currently
 NtCreateFile_t NtCreateFileTrampoline;
 NTSTATUS NtCreateFileHook(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PIO_STATUS_BLOCK IoStatusBlock, PLARGE_INTEGER AllocationSize, ULONG FileAttributes, ULONG ShareAccess, ULONG CreateDisposition, ULONG CreateOptions, PVOID EaBuffer, ULONG EaLength)
 {
@@ -384,28 +441,48 @@ NTSTATUS NtWriteFileHook(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRou
 {
 	if (FileHandle == (void*)0x4556495244474244 && Buffer && Length > 0 && MmIsAddressValid(Buffer)) // "DBGDRIVE"
 	{
-		PEPROCESS Process = GetProcessByName((LPCSTR)Buffer);
-		if (!Process) return 0xA00; // error code: no process found
-		//KernelPrint("Threads: %lu\n", *(uint32_t*)((uint64_t)Process + PEPROCESS_ACTIVE_THREADS));
-		
-		// EPROCESS->ThreadListHead
-		PLIST_ENTRY ThreadList = ((PLIST_ENTRY)((uint64_t)Process + PEPROCESS_THREAD_LIST_HEAD));
-
-		// Linked lists loop back to the first so List->Flink == Head == Final result
-		PLIST_ENTRY HeadEntry = ThreadList;
-
-		// TheadListHead->Flink - offsetof(ETHREAD, ThreadListEntry)
-		PETHREAD Thread = (PETHREAD)((uint64_t)ThreadList->Flink - ETHREAD_THREAD_LIST_ENTRY); // threads are ETHREAD structure
-		while (ThreadList->Flink && ThreadList->Flink != HeadEntry)
+		auto operation = (uint64_t)Event;
+		if (operation == BlindProcessFromDebugger || operation == SpoofProcessHandle)
 		{
-			//KernelPrint("Thread Id: %lu\n", *(uint32_t*)((uint64_t)Thread + ETHREAD_CID_THREAD_ID));
+			PEPROCESS Process = GetProcessByName((LPCSTR)Buffer);
+			if (!Process) return 0xA00; // error code: no process found
+			//KernelPrint("Threads: %lu\n", *(uint32_t*)((uint64_t)Process + PEPROCESS_ACTIVE_THREADS));
 
-			// Thread->Flags &= ~0x4ul // disables ThreadHideFromDebugger
-			*(uint32_t*)((uint64_t)Thread + ETHREAD_FLAGS) &= ~(4ul);
-			ThreadList = ThreadList->Flink;
+			if (operation == SpoofProcessHandle)
+			{
+				ProtectedProcessIds[eProtectedProcessIds] = *(uint64_t*)((uint64_t)Process + PEPROCESS_PROCESS_ID);
+				++eProtectedProcessIds;
+				return STATUS_SUCCESS;
+			}
 
-			// Thread = ThreadList - offsetof(ETHREAD, ThreadListEntry)
-			Thread = (PETHREAD)((uint64_t)ThreadList - ETHREAD_THREAD_LIST_ENTRY);
+			BlindedProcesses[BlindedProcessNext] = *(uint64_t*)((uint64_t)Process + PEPROCESS_PROCESS_ID);
+			++BlindedProcessNext;
+
+			// EPROCESS->ThreadListHead
+			PLIST_ENTRY ThreadList = ((PLIST_ENTRY)((uint64_t)Process + PEPROCESS_THREAD_LIST_HEAD));
+
+			// Linked lists loop back to the first so List->Flink == Head == Final result
+			PLIST_ENTRY HeadEntry = ThreadList;
+
+			// TheadListHead->Flink - offsetof(ETHREAD, ThreadListEntry)
+			PETHREAD Thread = (PETHREAD)((uint64_t)ThreadList->Flink - ETHREAD_THREAD_LIST_ENTRY); // threads are ETHREAD structure
+			while (ThreadList->Flink && ThreadList->Flink != HeadEntry)
+			{
+				//KernelPrint("Thread Id: %lu\n", *(uint32_t*)((uint64_t)Thread + ETHREAD_CID_THREAD_ID));
+
+				// Thread->Flags &= ~0x4ul // disables ThreadHideFromDebugger
+				*(uint32_t*)((uint64_t)Thread + ETHREAD_FLAGS) &= ~(4ul); // disables ThreadHideFromDebugger
+				ThreadList = ThreadList->Flink;
+
+				// Thread = ThreadList - offsetof(ETHREAD, ThreadListEntry)
+				Thread = (PETHREAD)((uint64_t)ThreadList - ETHREAD_THREAD_LIST_ENTRY);
+			}
+			return STATUS_SUCCESS;
+		}
+		else
+		{
+			// failed operation check throw invalid handle
+			return STATUS_INVALID_HANDLE;
 		}
 	}
 	return NtWriteFileTrampoline(FileHandle, Event, ApcRoutine, ApcContext, IoStatusBlock, Buffer, Length, ByteOffset, Key);
@@ -430,6 +507,13 @@ bool Hooking_CreateAllHooks()
 		return false;
 	}
 
+	ProtectedProcessIds = (uint64_t*)ExAllocatePool(NonPagedPool, 0x1000);
+	if (!ProtectedProcessIds)
+	{
+		KernelPrint("Failed to allocate protected processes array\n");
+		return false;
+	}
+
 	auto NtQueryValueKey = (NtQueryValueKey_t)(ntoskrnl + NtQueryValueKey_offset);
 	auto NtOpenProcess = (NtOpenProcess_t)GetSystemExport((void*)ntoskrnl, "NtOpenProcess");
 	auto NtQueryInformationProcess = (NtQueryInformationProcess_t)GetSystemExport((void*)ntoskrnl, "NtQueryInformationProcess");
@@ -446,6 +530,7 @@ bool Hooking_CreateAllHooks()
 	auto NtQuerySystemInformation = (NtQuerySystemInformation_t)(GetSystemExport((void*)ntoskrnl, "NtQuerySystemInformation"));
 	auto NtCreateFile = (NtCreateFile_t)(GetSystemExport((void*)ntoskrnl, "NtCreateFile"));
 	auto NtWriteFile = (NtWriteFile_t)(GetSystemExport((void*)ntoskrnl, "NtWriteFile"));
+	auto NtQueryInformationThread = (NtQueryInformationThread_t)(GetSystemExport((void*)ntoskrnl, "NtQueryInformationThread"));
 	_NtLockVirtualMemory = (NtLockVirtualMemory_t)(ntoskrnl + NtLockVirtualMemory_offset);
 	_NtUnlockVirtualMemory = (NtUnlockVirtualMemory_t)(ntoskrnl + NtUnlockVirtualMemory_offset);
 	CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
