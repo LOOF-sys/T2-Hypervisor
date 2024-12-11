@@ -4,7 +4,6 @@
 #include <initguid.h>
 #include <wdm.h>
 #include <intrin.h>
-#include <winternl.h>
 
 #define SHOW_DEBUG_OUTPUT 1
 typedef unsigned long long uint64_t;
@@ -201,103 +200,103 @@ typedef struct _SYSTEM_PROCESS_INFORMATION
 	LARGE_INTEGER WriteTransferCount;
 	LARGE_INTEGER OtherTransferCount;
 	SYSTEM_THREAD_INFORMATION Threads[1];
-}SYSTEM_PROCESS_INFORMATION, * PSYSTEM_PROCESS_INFORMATION;
+} SYSTEM_PROCESS_INFORMATION, * PSYSTEM_PROCESS_INFORMATION;
 
 // Source: http://processhacker.sourceforge.net
-typedef enum _PROCESSINFOCLASS
+typedef enum _KDPROCESSINFOCLASS
 {
-	ProcessBasicInformation, // q: PROCESS_BASIC_INFORMATION, PROCESS_EXTENDED_BASIC_INFORMATION
-	ProcessQuotaLimits, // qs: QUOTA_LIMITS, QUOTA_LIMITS_EX
-	ProcessIoCounters, // q: IO_COUNTERS
-	ProcessVmCounters, // q: VM_COUNTERS, VM_COUNTERS_EX, VM_COUNTERS_EX2
-	ProcessTimes, // q: KERNEL_USER_TIMES
-	ProcessBasePriority, // s: KPRIORITY
-	ProcessRaisePriority, // s: ULONG
-	ProcessDebugPort, // q: HANDLE
-	ProcessExceptionPort, // s: HANDLE
-	ProcessAccessToken, // s: PROCESS_ACCESS_TOKEN
-	ProcessLdtInformation, // qs: PROCESS_LDT_INFORMATION // 10
-	ProcessLdtSize, // s: PROCESS_LDT_SIZE
-	ProcessDefaultHardErrorMode, // qs: ULONG
-	ProcessIoPortHandlers, // (kernel-mode only)
-	ProcessPooledUsageAndLimits, // q: POOLED_USAGE_AND_LIMITS
-	ProcessWorkingSetWatch, // q: PROCESS_WS_WATCH_INFORMATION[]; s: void
-	ProcessUserModeIOPL,
-	ProcessEnableAlignmentFaultFixup, // s: BOOLEAN
-	ProcessPriorityClass, // qs: PROCESS_PRIORITY_CLASS
-	ProcessWx86Information,
-	ProcessHandleCount, // q: ULONG, PROCESS_HANDLE_INFORMATION // 20
-	ProcessAffinityMask, // s: KAFFINITY
-	ProcessPriorityBoost, // qs: ULONG
-	ProcessDeviceMap, // qs: PROCESS_DEVICEMAP_INFORMATION, PROCESS_DEVICEMAP_INFORMATION_EX
-	ProcessSessionInformation, // q: PROCESS_SESSION_INFORMATION
-	ProcessForegroundInformation, // s: PROCESS_FOREGROUND_BACKGROUND
-	ProcessWow64Information, // q: ULONG_PTR
-	ProcessImageFileName, // q: UNICODE_STRING
-	ProcessLUIDDeviceMapsEnabled, // q: ULONG
-	ProcessBreakOnTermination, // qs: ULONG
-	ProcessDebugObjectHandle, // q: HANDLE // 30
-	ProcessDebugFlags, // qs: ULONG
-	ProcessHandleTracing, // q: PROCESS_HANDLE_TRACING_QUERY; s: size 0 disables, otherwise enables
-	ProcessIoPriority, // qs: IO_PRIORITY_HINT
-	ProcessExecuteFlags, // qs: ULONG
-	ProcessResourceManagement,
-	ProcessCookie, // q: ULONG
-	ProcessImageInformation, // q: SECTION_IMAGE_INFORMATION
-	ProcessCycleTime, // q: PROCESS_CYCLE_TIME_INFORMATION // since VISTA
-	ProcessPagePriority, // q: ULONG
-	ProcessInstrumentationCallback, // 40
-	ProcessThreadStackAllocation, // s: PROCESS_STACK_ALLOCATION_INFORMATION, PROCESS_STACK_ALLOCATION_INFORMATION_EX
-	ProcessWorkingSetWatchEx, // q: PROCESS_WS_WATCH_INFORMATION_EX[]
-	ProcessImageFileNameWin32, // q: UNICODE_STRING
-	ProcessImageFileMapping, // q: HANDLE (input)
-	ProcessAffinityUpdateMode, // qs: PROCESS_AFFINITY_UPDATE_MODE
-	ProcessMemoryAllocationMode, // qs: PROCESS_MEMORY_ALLOCATION_MODE
-	ProcessGroupInformation, // q: USHORT[]
-	ProcessTokenVirtualizationEnabled, // s: ULONG
-	ProcessConsoleHostProcess, // q: ULONG_PTR
-	ProcessWindowInformation, // q: PROCESS_WINDOW_INFORMATION // 50
-	ProcessHandleInformation, // q: PROCESS_HANDLE_SNAPSHOT_INFORMATION // since WIN8
-	ProcessMitigationPolicy, // s: PROCESS_MITIGATION_POLICY_INFORMATION
-	ProcessDynamicFunctionTableInformation,
-	ProcessHandleCheckingMode,
-	ProcessKeepAliveCount, // q: PROCESS_KEEPALIVE_COUNT_INFORMATION
-	ProcessRevokeFileHandles, // s: PROCESS_REVOKE_FILE_HANDLES_INFORMATION
-	ProcessWorkingSetControl, // s: PROCESS_WORKING_SET_CONTROL
-	ProcessHandleTable, // since WINBLUE
-	ProcessCheckStackExtentsMode,
-	ProcessCommandLineInformation, // q: UNICODE_STRING // 60
-	ProcessProtectionInformation, // q: PS_PROTECTION
-	ProcessMemoryExhaustion, // PROCESS_MEMORY_EXHAUSTION_INFO // since THRESHOLD
-	ProcessFaultInformation, // PROCESS_FAULT_INFORMATION
-	ProcessTelemetryIdInformation, // PROCESS_TELEMETRY_ID_INFORMATION
-	ProcessCommitReleaseInformation, // PROCESS_COMMIT_RELEASE_INFORMATION
-	ProcessDefaultCpuSetsInformation,
-	ProcessAllowedCpuSetsInformation,
-	ProcessSubsystemProcess,
-	ProcessJobMemoryInformation, // PROCESS_JOB_MEMORY_INFO
-	ProcessInPrivate, // since THRESHOLD2 // 70
-	ProcessRaiseUMExceptionOnInvalidHandleClose,
-	ProcessIumChallengeResponse,
-	ProcessChildProcessInformation, // PROCESS_CHILD_PROCESS_INFORMATION
-	ProcessHighGraphicsPriorityInformation,
-	ProcessSubsystemInformation, // q: SUBSYSTEM_INFORMATION_TYPE // since REDSTONE2
-	ProcessEnergyValues, // PROCESS_ENERGY_VALUES, PROCESS_EXTENDED_ENERGY_VALUES
-	ProcessActivityThrottleState, // PROCESS_ACTIVITY_THROTTLE_STATE
-	ProcessActivityThrottlePolicy, // PROCESS_ACTIVITY_THROTTLE_POLICY
-	ProcessWin32kSyscallFilterInformation,
-	ProcessDisableSystemAllowedCpuSets,
-	ProcessWakeInformation, // PROCESS_WAKE_INFORMATION
-	ProcessEnergyTrackingState, // PROCESS_ENERGY_TRACKING_STATE
-	ProcessManageWritesToExecutableMemory, // MANAGE_WRITES_TO_EXECUTABLE_MEMORY // since REDSTONE3
-	ProcessCaptureTrustletLiveDump,
-	ProcessTelemetryCoverage,
-	ProcessEnclaveInformation,
-	ProcessEnableReadWriteVmLogging, // PROCESS_READWRITEVM_LOGGING_INFORMATION
-	ProcessUptimeInformation, // PROCESS_UPTIME_INFORMATION
-	ProcessImageSection,
-	MaxProcessInfoClass
-} PROCESSINFOCLASS;
+	KdProcessBasicInformation, // q: PROCESS_BASIC_INFORMATION, PROCESS_EXTENDED_BASIC_INFORMATION
+	KdProcessQuotaLimits, // qs: QUOTA_LIMITS, QUOTA_LIMITS_EX
+	KdProcessIoCounters, // q: IO_COUNTERS
+	KdProcessVmCounters, // q: VM_COUNTERS, VM_COUNTERS_EX, VM_COUNTERS_EX2
+	KdProcessTimes, // q: KERNEL_USER_TIMES
+	KdProcessBasePriority, // s: KPRIORITY
+	KdProcessRaisePriority, // s: ULONG
+	KdProcessDebugPort, // q: HANDLE
+	KdProcessExceptionPort, // s: HANDLE
+	KdProcessAccessToken, // s: PROCESS_ACCESS_TOKEN
+	KdProcessLdtInformation, // qs: PROCESS_LDT_INFORMATION // 10
+	KdProcessLdtSize, // s: PROCESS_LDT_SIZE
+	KdProcessDefaultHardErrorMode, // qs: ULONG
+	KdProcessIoPortHandlers, // (kernel-mode only)
+	KdProcessPooledUsageAndLimits, // q: POOLED_USAGE_AND_LIMITS
+	KdProcessWorkingSetWatch, // q: PROCESS_WS_WATCH_INFORMATION[]; s: void
+	KdProcessUserModeIOPL,
+	KdProcessEnableAlignmentFaultFixup, // s: BOOLEAN
+	KdProcessPriorityClass, // qs: PROCESS_PRIORITY_CLASS
+	KdProcessWx86Information,
+	KdProcessHandleCount, // q: ULONG, PROCESS_HANDLE_INFORMATION // 20
+	KdProcessAffinityMask, // s: KAFFINITY
+	KdProcessPriorityBoost, // qs: ULONG
+	KdProcessDeviceMap, // qs: PROCESS_DEVICEMAP_INFORMATION, PROCESS_DEVICEMAP_INFORMATION_EX
+	KdProcessSessionInformation, // q: PROCESS_SESSION_INFORMATION
+	KdProcessForegroundInformation, // s: PROCESS_FOREGROUND_BACKGROUND
+	KdProcessWow64Information, // q: ULONG_PTR
+	KdProcessImageFileName, // q: UNICODE_STRING
+	KdProcessLUIDDeviceMapsEnabled, // q: ULONG
+	KdProcessBreakOnTermination, // qs: ULONG
+	KdProcessDebugObjectHandle, // q: HANDLE // 30
+	KdProcessDebugFlags, // qs: ULONG
+	KdProcessHandleTracing, // q: PROCESS_HANDLE_TRACING_QUERY; s: size 0 disables, otherwise enables
+	KdProcessIoPriority, // qs: IO_PRIORITY_HINT
+	KdProcessExecuteFlags, // qs: ULONG
+	KdProcessResourceManagement,
+	KdProcessCookie, // q: ULONG
+	KdProcessImageInformation, // q: SECTION_IMAGE_INFORMATION
+	KdProcessCycleTime, // q: PROCESS_CYCLE_TIME_INFORMATION // since VISTA
+	KdProcessPagePriority, // q: ULONG
+	KdProcessInstrumentationCallback, // 40
+	KdProcessThreadStackAllocation, // s: PROCESS_STACK_ALLOCATION_INFORMATION, PROCESS_STACK_ALLOCATION_INFORMATION_EX
+	KdProcessWorkingSetWatchEx, // q: PROCESS_WS_WATCH_INFORMATION_EX[]
+	KdProcessImageFileNameWin32, // q: UNICODE_STRING
+	KdProcessImageFileMapping, // q: HANDLE (input)
+	KdProcessAffinityUpdateMode, // qs: PROCESS_AFFINITY_UPDATE_MODE
+	KdProcessMemoryAllocationMode, // qs: PROCESS_MEMORY_ALLOCATION_MODE
+	KdProcessGroupInformation, // q: USHORT[]
+	KdProcessTokenVirtualizationEnabled, // s: ULONG
+	KdProcessConsoleHostProcess, // q: ULONG_PTR
+	KdProcessWindowInformation, // q: PROCESS_WINDOW_INFORMATION // 50
+	KdProcessHandleInformation, // q: PROCESS_HANDLE_SNAPSHOT_INFORMATION // since WIN8
+	KdProcessMitigationPolicy, // s: PROCESS_MITIGATION_POLICY_INFORMATION
+	KdProcessDynamicFunctionTableInformation,
+	KdProcessHandleCheckingMode,
+	KdProcessKeepAliveCount, // q: PROCESS_KEEPALIVE_COUNT_INFORMATION
+	KdProcessRevokeFileHandles, // s: PROCESS_REVOKE_FILE_HANDLES_INFORMATION
+	KdProcessWorkingSetControl, // s: PROCESS_WORKING_SET_CONTROL
+	KdProcessHandleTable, // since WINBLUE
+	KdProcessCheckStackExtentsMode,
+	KdProcessCommandLineInformation, // q: UNICODE_STRING // 60
+	KdProcessProtectionInformation, // q: PS_PROTECTION
+	KdProcessMemoryExhaustion, // PROCESS_MEMORY_EXHAUSTION_INFO // since THRESHOLD
+	KdProcessFaultInformation, // PROCESS_FAULT_INFORMATION
+	KdProcessTelemetryIdInformation, // PROCESS_TELEMETRY_ID_INFORMATION
+	KdProcessCommitReleaseInformation, // PROCESS_COMMIT_RELEASE_INFORMATION
+	KdProcessDefaultCpuSetsInformation,
+	KdProcessAllowedCpuSetsInformation,
+	KdProcessSubsystemProcess,
+	KdProcessJobMemoryInformation, // PROCESS_JOB_MEMORY_INFO
+	KdProcessInPrivate, // since THRESHOLD2 // 70
+	KdProcessRaiseUMExceptionOnInvalidHandleClose,
+	KdProcessIumChallengeResponse,
+	KdProcessChildProcessInformation, // PROCESS_CHILD_PROCESS_INFORMATION
+	KdProcessHighGraphicsPriorityInformation,
+	KdProcessSubsystemInformation, // q: SUBSYSTEM_INFORMATION_TYPE // since REDSTONE2
+	KdProcessEnergyValues, // PROCESS_ENERGY_VALUES, PROCESS_EXTENDED_ENERGY_VALUES
+	KdProcessActivityThrottleState, // PROCESS_ACTIVITY_THROTTLE_STATE
+	KdProcessActivityThrottlePolicy, // PROCESS_ACTIVITY_THROTTLE_POLICY
+	KdProcessWin32kSyscallFilterInformation,
+	KdProcessDisableSystemAllowedCpuSets,
+	KdProcessWakeInformation, // PROCESS_WAKE_INFORMATION
+	KdProcessEnergyTrackingState, // PROCESS_ENERGY_TRACKING_STATE
+	KdProcessManageWritesToExecutableMemory, // MANAGE_WRITES_TO_EXECUTABLE_MEMORY // since REDSTONE3
+	KdProcessCaptureTrustletLiveDump,
+	KdProcessTelemetryCoverage,
+	KdProcessEnclaveInformation,
+	KdProcessEnableReadWriteVmLogging, // PROCESS_READWRITEVM_LOGGING_INFORMATION
+	KdProcessUptimeInformation, // PROCESS_UPTIME_INFORMATION
+	KdProcessImageSection,
+	KdMaxProcessInfoClass
+} KDPROCESSINFOCLASS;
 
 // Source: http://processhacker.sourceforge.net
 typedef enum _SYSTEM_INFORMATION_CLASS
@@ -512,6 +511,19 @@ typedef enum _SYSTEM_INFORMATION_CLASS
 	SystemFlags2Information,
 	MaxSystemInfoClass
 } SYSTEM_INFORMATION_CLASS;
+
+typedef struct _SYSTEM_KERNEL_DEBUGGER_INFORMATION
+{
+	BOOLEAN DebuggerEnabled;
+	BOOLEAN DebuggerNotPresent;
+} SYSTEM_KERNEL_DEBUGGER_INFORMATION, * PSYSTEM_KERNEL_DEBUGGER_INFORMATION;
+
+typedef struct _SYSTEM_KERNEL_DEBUGGER_INFORMATION_EX
+{
+	BOOLEAN DebuggerAllowed;
+	BOOLEAN DebuggerEnabled;
+	BOOLEAN DebuggerPresent;
+} SYSTEM_KERNEL_DEBUGGER_INFORMATION_EX, * PSYSTEM_KERNEL_DEBUGGER_INFORMATION_EX;
 
 
 #define WOW64_SIZE_OF_80387_REGISTERS      80

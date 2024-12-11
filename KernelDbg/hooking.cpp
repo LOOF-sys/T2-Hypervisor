@@ -63,13 +63,13 @@ void CreateHook(void* Address, void* Detour, void** Trampoline, PBYTE Instructio
 	HookShellcode Shellcode = {};
 	uint64_t Value = (uint64_t)Detour;
 	memcpy(&Shellcode.RaxImmediate, &Value, sizeof(Shellcode.RaxImmediate));
+	*Trampoline = CreateTrampoline(Instructions, InstrLength, (void*)((uint64_t)Address + InstrLength));
 	uint64_t cr0 = __readcr0();
 	_disable();
 	__writecr0(cr0 & ~0x10000ull); // disable write protection
 	memcpy(Address, &Shellcode, sizeof(Shellcode));
 	__writecr0(cr0);
 	_enable();
-	*Trampoline = CreateTrampoline(Instructions, InstrLength, (void*)((uint64_t)Address + InstrLength));
 }
 
 /* Targets
@@ -123,7 +123,7 @@ char NtOpenKeyExBytes[] = { 0x48,0x83,0xec,0x38,0x48,0x83,0x64,0x24,0x20,0x00,0x
 char NtQuerySystemInformationBytes[] = {0x40,0x53,0x48,0x83,0xec,0x30,0x45,0x33,0xd2,0x45,0x8b,0xd8};
 char NtCreateFileBytes[] = { 0x48,0x81,0xec,0x88,0x00,0x00,0x00, 0x33, 0xc0  ,0x48,0x89,0x44,0x24,0x78 };
 char NtWriteFileBytes[] = { 0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10 };
-char NtQueryInformationThreadBytes[] = { 0x0 };
+char NtQueryInformationThreadBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
 /*
 */
 
@@ -142,6 +142,8 @@ NTSTATUS NtQueryValueKeyHook(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VA
 		length = ((PKEY_VALUE_PARTIAL_INFORMATION)(KeyValueInformation))->DataLength;
 	}
 	else return Code;
+
+	// so far this function does not crash at all so were not adding page checks yet
 
 	if (length >= sizeof(L"INTEL  - 6040000") - 2 && !memcmp(data, L"INTEL  - 6040000", sizeof(L"INTEL  - 6040000") - 2))
 	{
@@ -204,7 +206,7 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 	NTSTATUS Code = CmOpenKeyTrampoline(KeyHandle, DesiredAccess, ObjectAttributes, OpenOptions, Unk1);
 
 	// check if string is small enough to match up with anything blacklisted
-	if (!NT_SUCCESS(Code) || !ObjectAttributes->ObjectName || (ObjectAttributes->ObjectName && ObjectAttributes->ObjectName->Length < 18)) return Code;
+	if (!NT_SUCCESS(Code) || !ObjectAttributes->ObjectName || !MmIsAddressValid(ObjectAttributes->ObjectName) || (ObjectAttributes->ObjectName && ObjectAttributes->ObjectName->Length)) return Code;
 
 	// get length before anything
 	uint16_t Length = ObjectAttributes->ObjectName->MaximumLength;
@@ -215,7 +217,7 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 	if (!KeyPath) return Code;
 
 	// check for port debugging string checks
-	if (!memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
+	if (Length >= sizeof(L"SystemStartOptions") - 2 && !memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
 	{
 		ZwClose(*KeyHandle);
 		UnlockAndFreeMappedPages(Mdl, KeyPath);
@@ -231,7 +233,7 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 	}
 
 	// check for test mode string checks
-	if (!memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
+	if (Length >= sizeof(L"TestMode") - 2 && !memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
 	{
 		ZwClose(*KeyHandle);
 		UnlockAndFreeMappedPages(Mdl, KeyPath);
@@ -253,13 +255,37 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 NtQuerySystemInformation_t NtQuerySystemInformationTrampoline;
 NTSTATUS NtQuerySystemInformationHook(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength)
 {
-	return NtQuerySystemInformationTrampoline(SystemInformationClass, SystemInformation, SystemInformationLength, ReturnLength);
+	NTSTATUS Code = NtQuerySystemInformationTrampoline(SystemInformationClass, SystemInformation, SystemInformationLength, ReturnLength);
+	if (!NT_SUCCESS(Code)) return Code;
+	if (SystemInformationClass == SystemKernelDebuggerInformation)
+	{
+		auto Info = (PSYSTEM_KERNEL_DEBUGGER_INFORMATION)SystemInformation;
+		Info->DebuggerEnabled = false;
+		Info->DebuggerNotPresent = false;
+	}
 }
 
 NtQueryInformationProcess_t NtQueryInformationProcessTrampoline;
 NTSTATUS NtQueryInformationProcessHook(HANDLE ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, PVOID ProcessInformation, ULONG ProcessInformationLength, PULONG ReturnLength)
 {
-	return NtQueryInformationProcessTrampoline(ProcessHandle, ProcessInformationClass, ProcessInformation, ProcessInformationLength, ReturnLength);
+	NTSTATUS Code = NtQueryInformationProcessTrampoline(ProcessHandle, ProcessInformationClass, ProcessInformation, ProcessInformationLength, ReturnLength);
+	if (!NT_SUCCESS(Code)) return Code;
+	if (ProcessInformationClass == ProcessDebugObjectHandle)
+	{
+		*(uint64_t*)ProcessInformationClass = 0;
+		return Code;
+	}
+	if (ProcessInformationClass == ProcessDebugPort)
+	{
+		*(uint64_t*)ProcessInformationClass = 0;
+		return Code;
+	}
+	if (ProcessInformationClass == ProcessDebugFlags)
+	{
+		*(uint32_t*)ProcessInformationClass = 1; // (debugflags & 2) == 0
+		return Code;
+	}
+	return Code;
 }
 
 uint16_t eProtectedProcessIds = 0;
@@ -507,12 +533,20 @@ bool Hooking_CreateAllHooks()
 		return false;
 	}
 
-	ProtectedProcessIds = (uint64_t*)ExAllocatePool(NonPagedPool, 0x1000);
+	ProtectedProcessIds = (uint64_t*)ExAllocatePool(NonPagedPool, 0x3000);
 	if (!ProtectedProcessIds)
 	{
 		KernelPrint("Failed to allocate protected processes array\n");
 		return false;
 	}
+
+	BlindedProcesses = (uint64_t*)ExAllocatePool(NonPagedPool, 0x3000);
+	if (!BlindedProcesses)
+	{
+		KernelPrint("Failed to allocate blind processes array\n");
+		return false;
+	}
+	
 
 	auto NtQueryValueKey = (NtQueryValueKey_t)(ntoskrnl + NtQueryValueKey_offset);
 	auto NtOpenProcess = (NtOpenProcess_t)GetSystemExport((void*)ntoskrnl, "NtOpenProcess");
@@ -545,5 +579,7 @@ bool Hooking_CreateAllHooks()
 	CreateHook(NtWriteFile, (void*)NtWriteFileHook, (void**)&NtWriteFileTrampoline, (PBYTE)NtWriteFileBytes, sizeof(NtWriteFileBytes));
 	CreateHook(NtGetContextThread, (void*)NtGetContextThreadHook, (void**)&NtGetContextThreadTrampoline, (PBYTE)NtGetContextThreadBytes, sizeof(NtGetContextThreadBytes));
 	CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
+	CreateHook(NtQueryInformationThread, (void*)NtQueryInformationThreadHook, (void**)&NtQueryInformationThreadTrampoline, (PBYTE)NtQueryInformationThreadBytes, sizeof(NtQueryInformationThreadBytes));
+	KernelPrint("%p\n", NtQueryInformationThreadTrampoline);
 	return true;
 }
