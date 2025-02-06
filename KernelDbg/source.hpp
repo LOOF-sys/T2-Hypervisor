@@ -655,6 +655,50 @@ typedef enum _DRIVER_COMMUNICATION_NUMBERS
 	SpoofProcessHandle
 };
 
+// Assembly Hook Codes
+typedef enum AHCODES
+{
+	RETURN_NORMAL,
+	RETURN_DETOURED
+};
+
+// has a maximum of 0xFFF (4095) entries
+using PKI_SERVICE_TABLE = uint32_t*;
+
+typedef struct SERVICE_DESCRIPTOR_TABLE
+{
+	uint32_t* KiServiceTable;
+	uint64_t Reserved1;
+	uint64_t Reserved2;
+	void* KiArgumentTable;
+	uint64_t Reserved3;
+	uint64_t Reserved4;
+	uint64_t Reserved5;
+	uint64_t Reserved6;
+	void* KiBreakpointTrap;
+	void* KiOverflowTrap;
+	void* KiRaiseSecurityCheckFailure;
+	void* KiRaiseAssertion;
+	void* KiDebugServiceTrap;
+	void* KiSystemCall64;
+	void* KiSystemCall32;
+}* PSERVICE_DESCRIPTOR_TABLE;
+
+typedef struct SERVICE_DESCRIPTOR_TABLE_FILTER
+{
+	uint32_t* KiServiceTable;
+	uint64_t Reserved1;
+	uint64_t Reserved2;
+	void* KiArgumentTable;
+	uint32_t* W32pServiceTableFilter;
+	uint64_t Reserved3;
+	uint64_t Reserved4;
+	void* W32pArgumentTableFilter;
+	uint64_t Reserved5;
+	uint64_t Reserved6;
+	void* KiUserCallbackDispatch; // address to KiUserCallbackDispatch in ntdll
+}* PSERVICE_DESCRIPTOR_TABLE_FILTER;
+
 // PEPROCESS members
 #define PEPROCESS_THREAD_LIST_HEAD 0x5E0
 #define PEPROCESS_ACTIVE_THREADS 0x5F0
@@ -666,6 +710,7 @@ typedef enum _DRIVER_COMMUNICATION_NUMBERS
 #define ETHREAD_CREATION_TIME 0x430
 #define ETHREAD_FLAGS 0x510
 #define ETHREAD_CID_THREAD_ID 0x480
+#define ETHREAD_PREVIOUS_MODE 0x232
 
 // KTHREAD structure members
 #define KTHREAD_THREAD_LIST_ENTRY 0x2F8

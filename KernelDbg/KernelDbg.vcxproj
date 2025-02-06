@@ -128,14 +128,12 @@
     <ClCompile Include="hooking.cpp" />
     <ClCompile Include="patchguard.cpp" />
     <ClCompile Include="source.cpp" />
-    <ClCompile Include="spoofer.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="functions.hpp" />
     <ClInclude Include="hooking.hpp" />
     <ClInclude Include="patchguard.hpp" />
     <ClInclude Include="source.hpp" />
-    <ClInclude Include="spoofer.hpp" />
   </ItemGroup>
   <ItemGroup>
     <MASM Include="kdsource.asm">

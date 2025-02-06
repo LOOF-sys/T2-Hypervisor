@@ -14,3 +14,11 @@ wchar_t* wmemset(wchar_t* dest, wchar_t c, size_t count);
 PEPROCESS GetProcessByName(const char* ProcessName);
 void* LockPagesAndCreateMapping(MDL** MemoryDescriptorList, void* VirtualAddress, uint64_t Size);
 void UnlockAndFreeMappedPages(PMDL MemoryDescriptorList, void* VirtualAddress);
+bool IsKernelModeCall();
+uint8_t* SignatureScanFor(uint8_t* Address, uint64_t Range, const char* Signature, uint64_t SignatureLength);
+void* GetAddressFromThunk(void* Thunk);
+PSERVICE_DESCRIPTOR_TABLE_FILTER GetSDTFSyscallServiceTable(); // Service Descriptor Table Filter
+PSERVICE_DESCRIPTOR_TABLE GetSDTSyscallServiceTable(); // Service Descriptor Table
+void* GetSyscallExportFromServiceTable(PSERVICE_DESCRIPTOR_TABLE_FILTER ServiceTable, uint32_t SyscallNumber);
+void EscalatePrivilege();
+void DeescalatePrivilege();

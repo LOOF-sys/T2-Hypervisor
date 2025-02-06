@@ -9,9 +9,18 @@ void* LockPagesAndCreateMapping(MDL** MemoryDescriptorList, void* VirtualAddress
 {
 	if (!MmIsAddressValid(VirtualAddress) || !MmIsAddressValid((void*)((uint64_t)VirtualAddress + Size))) return nullptr;
 	PMDL AllocatedMemoryDescriptorList = IoAllocateMdl(VirtualAddress, Size, false, false, 0);
-	if (!AllocatedMemoryDescriptorList) return nullptr;
+	if (!AllocatedMemoryDescriptorList || !AllocatedMemoryDescriptorList->StartVa) return nullptr;
 	MmProbeAndLockPages(AllocatedMemoryDescriptorList, KernelMode, IoReadAccess); // documentation says not to do this but it just locks the pages twice so unlock it again
+
+	// map the locked pages to physical & check for failure (race condition)
 	void* NewVirtualAddress = MmMapLockedPagesSpecifyCache(AllocatedMemoryDescriptorList, KernelMode, MmNonCached, NULL, false, NormalPagePriority);
+	if (!AllocatedMemoryDescriptorList->StartVa || !NewVirtualAddress || !MmIsAddressValid(AllocatedMemoryDescriptorList->StartVa) || !MmIsAddressValid(NewVirtualAddress))
+	{
+		IoFreeMdl(AllocatedMemoryDescriptorList);
+		return nullptr;
+	}
+
+	// make writeable
 	if (!NT_SUCCESS(MmProtectMdlSystemAddress(AllocatedMemoryDescriptorList, PAGE_READWRITE)))
 	{
 		MmUnlockPages(AllocatedMemoryDescriptorList);
@@ -23,8 +32,27 @@ void* LockPagesAndCreateMapping(MDL** MemoryDescriptorList, void* VirtualAddress
 	return NewVirtualAddress;
 }
 
+bool IsKernelModeCall()
+{
+	PETHREAD Thread = PsGetCurrentThread();
+	return (*(uint8_t*)((uint64_t)Thread + ETHREAD_PREVIOUS_MODE) == KernelMode);
+}
+
+void EscalatePrivilege()
+{
+	PETHREAD Thread = PsGetCurrentThread();
+	*(uint8_t*)((uint64_t)Thread + ETHREAD_PREVIOUS_MODE) = KernelMode;
+}
+
+void DeescalatePrivilege()
+{
+	PETHREAD Thread = PsGetCurrentThread();
+	*(uint8_t*)((uint64_t)Thread + ETHREAD_PREVIOUS_MODE) = UserMode;
+}
+
 void UnlockAndFreeMappedPages(PMDL MemoryDescriptorList, void* VirtualAddress)
 {
+	if (!MmIsAddressValid(VirtualAddress) || !MmIsAddressValid(MemoryDescriptorList->StartVa)) return;
 	MmUnmapLockedPages(VirtualAddress, MemoryDescriptorList);
 	MmUnlockPages(MemoryDescriptorList);
 	IoFreeMdl(MemoryDescriptorList);
@@ -227,4 +255,89 @@ wchar_t* wmemset(wchar_t* dest, wchar_t c, size_t count)
 {
 	for (uint64_t i = 0; i < count; i++) *(dest + i) = c;
 	return dest;
+}
+
+const char Hexadecimal[] = "0123456789ABCDEF";
+uint8_t ConvertHexToByte(char D1, char D2)
+{
+	uint8_t tensplace = 0;
+	uint8_t onesplace = 0;
+	for (uint8_t i = 0; i < sizeof(Hexadecimal); i++)
+	{
+		if (D1 == Hexadecimal[i]) tensplace = i * 16;
+		if (D2 == Hexadecimal[i]) onesplace = i;
+	}
+	return (tensplace + onesplace);
+}
+
+uint8_t* SignatureScanFor(uint8_t* Address, uint64_t Range, const char* Signature, uint64_t SignatureLength)
+{
+	for (uint8_t* Pointer = Address; Pointer < (Address + Range); Pointer++)
+	{
+		bool FailedCheck = false;
+		for (uint64_t i = 0; (i + (i * 2)) < SignatureLength && i < ((uint64_t)Address + Range); i++)
+		{
+			if (Signature[i + (i * 2)] == '?') continue;
+			if (*(Pointer + i) != ConvertHexToByte(Signature[i + (i * 2)], Signature[(i + (i * 2))+1]))
+			{
+				FailedCheck = true;
+				break;
+			}
+		}
+		if (!FailedCheck) return Pointer;
+	}
+	return 0;
+}
+
+// signatures for hooks
+char KiSystemCall64ServiceDescriptorTable[] = "4C 8D 15 ?? ?? ?? ?? 4C 8D 1D ?? ?? ?? ??";
+char KiSystemCall64ServiceDescriptorTableFilter[] = "4C 8D 1D ?? ?? ?? ?? 4D 8B D3";
+PSERVICE_DESCRIPTOR_TABLE GetSDTSyscallServiceTable() // Service Descriptor Table
+{
+	auto KiSystemCall64 = (void*)__readmsr(0xC0000082);
+	uint8_t* lea_r10_KeServiceDescriptorTable = SignatureScanFor((uint8_t*)KiSystemCall64, 0x1000, KiSystemCall64ServiceDescriptorTable, sizeof(KiSystemCall64ServiceDescriptorTable) - 1);
+	if (!lea_r10_KeServiceDescriptorTable)
+	{
+		KernelPrint("Failed to find signature\n");
+		return nullptr;
+	}
+	uint32_t offset = *(uint32_t*)(lea_r10_KeServiceDescriptorTable + 3); // offset to KeServiceDescriptorTable
+	return (PSERVICE_DESCRIPTOR_TABLE)(lea_r10_KeServiceDescriptorTable + 7 + offset); // (+7 for instruction length) return KeServiceDescriptorTable;
+}
+
+PSERVICE_DESCRIPTOR_TABLE_FILTER GetSDTFSyscallServiceTable() // Service Descriptor Table Filter
+{
+	auto KiSystemCall64 = (void*)__readmsr(0xC0000082);
+	uint8_t* lea_r10_KeServiceDescriptorTableFilter = SignatureScanFor((uint8_t*)KiSystemCall64, 0x1000, KiSystemCall64ServiceDescriptorTableFilter, sizeof(KiSystemCall64ServiceDescriptorTableFilter) - 1);
+	if (!lea_r10_KeServiceDescriptorTableFilter)
+	{
+		KernelPrint("Failed to find signature\n");
+		return nullptr;
+	}
+	uint32_t offset = *(uint32_t*)(lea_r10_KeServiceDescriptorTableFilter + 3); // offset to KeServiceDescriptorTableFilter
+	return (PSERVICE_DESCRIPTOR_TABLE_FILTER)(lea_r10_KeServiceDescriptorTableFilter + 7 + offset); // (+7 for instruction length) return KeServiceDescriptorTableFilter;
+}
+
+void* GetSyscallExportFromServiceTable(PSERVICE_DESCRIPTOR_TABLE_FILTER ServiceTable, uint32_t SyscallNumber)
+{
+	if ((SyscallNumber >> 7) & 0x20)
+	{
+		// crashing problem for some reason W32pServiceTableFilter isnt paged in the current cr3 not sure if its at all
+		return (void*)((uint64_t)ServiceTable->W32pServiceTableFilter + (ServiceTable->W32pServiceTableFilter[SyscallNumber & 0xFFF] >> 4));
+	}
+	return (void*)((uint64_t)ServiceTable->KiServiceTable + (ServiceTable->KiServiceTable[SyscallNumber & 0xFFF] >> 4));
+}
+
+uint64_t ConvertInt32ToSignExtended64(uint32_t Value)
+{
+	return ((Value & (1 << 31)) ? (uint64_t)Value | 0xFFFFFFFF00000000 : Value);
+}
+
+void* GetAddressFromThunk(void* Thunk)
+{
+	for (uint64_t i = 0; i < 42; i++) // 42 bytes for the max thunk size
+	{
+		if (((uint8_t*)Thunk)[i] == 0xE8) return (void*)(((uint64_t)Thunk + i + 5) + ConvertInt32ToSignExtended64(*(uint32_t*)((uint64_t)Thunk + i + 1))); // end of instruction + offset = address
+	}
+	return nullptr;
 }

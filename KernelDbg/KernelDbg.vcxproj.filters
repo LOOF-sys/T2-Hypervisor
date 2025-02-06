@@ -4,9 +4,6 @@
     <Filter Include="source">
       <UniqueIdentifier>{bc0ae5b9-56e8-455f-9dde-6007d35d4d34}</UniqueIdentifier>
     </Filter>
-    <Filter Include="source\spoofer">
-      <UniqueIdentifier>{712b53a3-6b1f-414a-a25b-4febc290b0ef}</UniqueIdentifier>
-    </Filter>
     <Filter Include="source\hooks">
       <UniqueIdentifier>{761509cb-f7d8-4089-aa53-2dd2758dc713}</UniqueIdentifier>
     </Filter>
@@ -24,9 +21,6 @@
     <ClInclude Include="patchguard.hpp">
       <Filter>source\patchguard</Filter>
     </ClInclude>
-    <ClInclude Include="spoofer.hpp">
-      <Filter>source\spoofer</Filter>
-    </ClInclude>
     <ClInclude Include="hooking.hpp">
       <Filter>source\hooks</Filter>
     </ClInclude>
@@ -40,9 +34,6 @@
     </ClCompile>
     <ClCompile Include="patchguard.cpp">
       <Filter>source\patchguard</Filter>
-    </ClCompile>
-    <ClCompile Include="spoofer.cpp">
-      <Filter>source\spoofer</Filter>
     </ClCompile>
     <ClCompile Include="hooking.cpp">
       <Filter>source\hooks</Filter>

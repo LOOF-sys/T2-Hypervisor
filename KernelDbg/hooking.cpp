@@ -11,7 +11,7 @@ using NtGetContextThread_t = NTSTATUS(__stdcall*)(HANDLE Thread, PCONTEXT Contex
 using NtUserFindWindowEx_t = NTSTATUS(__stdcall*)(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName);
 using NtUserEnumDisplayDevices_t = NTSTATUS(__stdcall*)(UNICODE_STRING* DisplayDeviceName, DWORD iDevNum, int Unk1, DWORD dwFlags);
 using NtUserDisplayConfigGetDeviceInfo_t = NTSTATUS(__stdcall*)(void* requestPacket);
-using CmOpenKey_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions, int* Unk1); // Unk1 = stack variable
+using CmOpenKey_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions, int Unk1); // Unk1 = stack variable
 using NtOpenKeyEx_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions);
 using NtOpenKey_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes);
 using NtQuerySystemInformation_t = NTSTATUS(__stdcall*)(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID  SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength);
@@ -20,6 +20,7 @@ using NtWriteFile_t = NTSTATUS(__stdcall*)(HANDLE FileHandle, HANDLE Event, PIO_
 using NtLockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToLock, ULONG MapType);
 using NtUnlockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToUnlock, ULONG MapType);
 using NtQueryInformationThread_t = NTSTATUS(__stdcall*)(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, PULONG ReturnLength);
+using AsmSetupTrampoline_t = void(__stdcall*)(void* Address);
 
 NtLockVirtualMemory_t _NtLockVirtualMemory;
 NtUnlockVirtualMemory_t _NtUnlockVirtualMemory;
@@ -88,25 +89,26 @@ void CreateHook(void* Address, void* Detour, void** Trampoline, PBYTE Instructio
 * NtUserDisplayConfigGetDeviceInfo (probably idk for sure) // win32k.sys + 0xE5A8
 * 
 */
-uint64_t NtQueryValueKey_offset = 0x623AA0;
-uint64_t NtOpenProcess_offset = 0x6D79B0;
-uint64_t NtQueryInformationProcess_offset = 0x6570F0;
-uint64_t NtSystemDebugControl_offset = 0x7D1F90;
-uint64_t NtSetInformationThread_offset = 0x619B90;
-uint64_t NtSetContextThread_offset = 0x90E180;
-uint64_t NtGetContextThread_offset = 0x6FF130;
-uint64_t NtUserFindWindowEx_offset = 0x59C0;
-uint64_t NtUserEnumDisplayDevices_offset = 0xE600;
-uint64_t NtUserDisplayConfigGetDeviceInfo_offset = 0xE5A8;
-uint64_t CmOpenKey_offset = 0x628A00;
-uint64_t NtOpenKey_offset = 0x6D9FE0;
-uint64_t NtOpenKeyEx_offset = 0x6289E0;
-uint64_t NtQuerySystemInformation_offset = 0x5EE3E0;
-uint64_t NtCreateFile_offset = 0x616A10;
-uint64_t NtWriteFile_offset = 0x5EB010;
-uint64_t NtLockVirtualMemory_offset = 0x2DDCE0;
-uint64_t NtUnlockVirtualMemory_offset = 0x277A10;
 
+// call numbers (possibly going to go for a more automated approach like loading ntdll and getting its exports)
+uint32_t NtQueryValueKeyNumber = 23;
+uint32_t NtOpenProcessNumber = 38;
+uint32_t NtQueryInformationProcessNumber = 25;
+uint32_t NtSystemDebugControlNumber = 447;
+uint32_t NtSetInformationThreadNumber = 13;
+uint32_t NtSetContextThreadNumber = 397;
+uint32_t NtGetContextThreadNumber = 243;
+uint32_t NtUserFindWindowExNumber = 4204;
+uint32_t NtUserEnumDisplayDevicesNumber = 4330;
+uint32_t NtUserDisplayConfigGetDeviceInfoNumber = 5072;
+uint32_t NtOpenKeyNumber = 18;
+uint32_t NtOpenKeyExNumber = 289;
+uint32_t NtQuerySystemInformationNumber = 54;
+uint32_t NtCreateFileNumber = 85;
+uint32_t NtWriteFileNumber = 8;
+uint32_t NtQueryInformationThreadNumber = 37;
+
+// detour hook bytes
 char NtQueryValueKeyBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
 char NtOpenProcessBytes[] = { 0x48,0x83,0xec, 0x38, 0x65,0x48,0x8b,0x04,0x25,0x88,0x01,0x00,0x00 };
 char NtQueryInformationProcessBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
@@ -124,12 +126,13 @@ char NtQuerySystemInformationBytes[] = {0x40,0x53,0x48,0x83,0xec,0x30,0x45,0x33,
 char NtCreateFileBytes[] = { 0x48,0x81,0xec,0x88,0x00,0x00,0x00, 0x33, 0xc0  ,0x48,0x89,0x44,0x24,0x78 };
 char NtWriteFileBytes[] = { 0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10 };
 char NtQueryInformationThreadBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
-/*
-*/
 
 NtQueryValueKey_t NtQueryValueKeyTrampoline;
 NTSTATUS NtQueryValueKeyHook(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VALUE_INFORMATION_CLASS KeyValueInformationClass, PVOID KeyValueInformation, ULONG Length, PULONG ResultLength)
 {
+	// prevent recursive calls from hooks
+	if (IsKernelModeCall()) return NtQueryValueKeyTrampoline(KeyHandle, ValueName, KeyValueInformationClass, KeyValueInformation, Length, ResultLength);
+
 	NTSTATUS Code = NtQueryValueKeyTrampoline(KeyHandle, ValueName, KeyValueInformationClass, KeyValueInformation, Length, ResultLength);
 	if (!NT_SUCCESS(Code) || !KeyValueInformation) return Code;
 
@@ -199,27 +202,23 @@ NTSTATUS NtQueryValueKeyHook(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VA
 	return Code;
 }
 
-CmOpenKey_t CmOpenKeyTrampoline;
-NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions, int* Unk1)
+extern "C" NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions, int Unk1);
+extern "C" CmOpenKey_t CmOpenKeyTrampoline; CmOpenKey_t CmOpenKeyTrampoline; // do not call this from C++ or u will crash
+extern "C" NTSTATUS __stdcall CmOpenKeyCallback(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions, int Unk1, NTSTATUS PreviousStatus)
 {
-	// retrieve the information to modify it post-retrieval
-	NTSTATUS Code = CmOpenKeyTrampoline(KeyHandle, DesiredAccess, ObjectAttributes, OpenOptions, Unk1);
+	// prevent recursive calls from hooks and bad calls
+	if (IsKernelModeCall() || !NT_SUCCESS(PreviousStatus) || !MmIsAddressValid(KeyHandle)) return PreviousStatus;
+	//KernelPrint("%08x\n", PreviousStatus);
 
-	// check if string is small enough to match up with anything blacklisted
-	if (!NT_SUCCESS(Code) || !ObjectAttributes->ObjectName || !MmIsAddressValid(ObjectAttributes->ObjectName) || !ObjectAttributes->ObjectName->Length) return Code;
-
-	// get length before anything
-	uint16_t Length = ObjectAttributes->ObjectName->MaximumLength;
-
-	// lock the pages in memory to prevent a crash
+	// lock pages in memory
 	PMDL Mdl = {};
-	auto KeyPath = (wchar_t*)LockPagesAndCreateMapping(&Mdl, ObjectAttributes->ObjectName->Buffer, Length);
-	if (!KeyPath) return Code;
+	auto KeyPath = (wchar_t*)LockPagesAndCreateMapping(&Mdl, ObjectAttributes->ObjectName->Buffer, ObjectAttributes->ObjectName->Length);
+	if (!KeyPath) return PreviousStatus;
+	uint32_t Length = ObjectAttributes->ObjectName->Length;
 
 	// check for port debugging string checks
 	if (Length >= sizeof(L"SystemStartOptions") - 2 && !memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
 	{
-		ZwClose(*KeyHandle);
 		UnlockAndFreeMappedPages(Mdl, KeyPath);
 		return STATUS_OBJECT_NAME_NOT_FOUND;
 	}
@@ -227,7 +226,6 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 	wchar_t* string_find = swstrstr(KeyPath, (wchar_t*)L"SystemStartOptions", Length / sizeof(wchar_t));
 	if (string_find)
 	{
-		ZwClose(*KeyHandle);
 		UnlockAndFreeMappedPages(Mdl, KeyPath);
 		return STATUS_OBJECT_NAME_NOT_FOUND;
 	}
@@ -235,7 +233,6 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 	// check for test mode string checks
 	if (Length >= sizeof(L"TestMode") - 2 && !memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
 	{
-		ZwClose(*KeyHandle);
 		UnlockAndFreeMappedPages(Mdl, KeyPath);
 		return STATUS_OBJECT_NAME_NOT_FOUND;
 	}
@@ -243,20 +240,22 @@ NTSTATUS CmOpenKeyHook(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATT
 	string_find = swstrstr(KeyPath, (wchar_t*)L"TestMode", Length / sizeof(wchar_t));
 	if (string_find)
 	{
-		ZwClose(*KeyHandle);
 		UnlockAndFreeMappedPages(Mdl, KeyPath);
 		return STATUS_OBJECT_NAME_NOT_FOUND;
 	}
 
 	UnlockAndFreeMappedPages(Mdl, KeyPath);
-	return Code;
+	return PreviousStatus;
 }
 
 NtQuerySystemInformation_t NtQuerySystemInformationTrampoline;
 NTSTATUS NtQuerySystemInformationHook(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength)
 {
+	// prevent recursive calls from hooks
+	if (IsKernelModeCall()) return NtQuerySystemInformationTrampoline(SystemInformationClass, SystemInformation, SystemInformationLength, ReturnLength);
+
 	NTSTATUS Code = NtQuerySystemInformationTrampoline(SystemInformationClass, SystemInformation, SystemInformationLength, ReturnLength);
-	if (!NT_SUCCESS(Code)) return Code;
+	if (!NT_SUCCESS(Code) || !SystemInformation) return Code;
 	if (SystemInformationClass == SystemKernelDebuggerInformation)
 	{
 		auto Info = (PSYSTEM_KERNEL_DEBUGGER_INFORMATION)SystemInformation;
@@ -272,47 +271,57 @@ NTSTATUS NtQuerySystemInformationHook(SYSTEM_INFORMATION_CLASS SystemInformation
 		Info->DebuggerPresent = false;
 		return Code;
 	}
+	if (SystemInformationClass == SystemKernelDebuggerFlags)
+	{
+		*(bool*)(SystemInformation) = false;
+	}
 	return Code;
 }
 
-NtQueryInformationProcess_t NtQueryInformationProcessTrampoline;
-NTSTATUS NtQueryInformationProcessHook(HANDLE ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, PVOID ProcessInformation, ULONG ProcessInformationLength, PULONG ReturnLength)
+extern "C" NTSTATUS NtQueryInformationProcessHook(HANDLE ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, PVOID ProcessInformation, ULONG ProcessInformationLength, PULONG ReturnLength);
+extern "C" NtQueryInformationProcess_t NtQueryInformationProcessTrampoline; NtQueryInformationProcess_t NtQueryInformationProcessTrampoline;
+extern "C" NTSTATUS NtQueryInformationProcessCallback(HANDLE ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, PVOID ProcessInformation, ULONG ProcessInformationLength, PULONG ReturnLength, NTSTATUS PreviousStatus)
 {
-	NTSTATUS Code = NtQueryInformationProcessTrampoline(ProcessHandle, ProcessInformationClass, ProcessInformation, ProcessInformationLength, ReturnLength);
-	if (!NT_SUCCESS(Code)) return Code;
+	// prevent recursive calls from hooks
+	if (IsKernelModeCall() || !NT_SUCCESS(PreviousStatus) || !ProcessInformation) return PreviousStatus;
 	if (ProcessInformationClass == ProcessDebugObjectHandle)
 	{
 		*(uint64_t*)ProcessInformation = 0;
-		return Code;
+		return PreviousStatus;
 	}
 	if (ProcessInformationClass == ProcessDebugPort)
 	{
 		*(uint64_t*)ProcessInformation = 0;
-		return Code;
+		return PreviousStatus;
 	}
 	if (ProcessInformationClass == ProcessDebugFlags)
 	{
 		*(uint32_t*)ProcessInformation = 1; // (debugflags & 2) == 0
-		return Code;
+		return PreviousStatus;
 	}
-	return Code;
+	return PreviousStatus;
 }
 
 uint16_t eProtectedProcessIds = 0;
 uint64_t* ProtectedProcessIds = {};
-NtOpenProcess_t NtOpenProcessTrampoline;
-NTSTATUS NtOpenProcessHook(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PCLIENT_ID ClientId)
+extern "C" NTSTATUS NtOpenProcessHook(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PCLIENT_ID ClientId);
+extern "C" NtOpenProcess_t NtOpenProcessTrampoline; NtOpenProcess_t NtOpenProcessTrampoline;
+extern "C" NTSTATUS NtOpenProcessCallback(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PCLIENT_ID ClientId, NTSTATUS PreviousStatus)
 {
+	// prevent recursive calls from hooks
+	if (IsKernelModeCall() || !NT_SUCCESS(PreviousStatus)) return PreviousStatus;
+
 	PMDL Mdl = {};
 	auto VirtualAddress = (PCLIENT_ID)LockPagesAndCreateMapping(&Mdl, ClientId, sizeof(CLIENT_ID));
-	if (!VirtualAddress) return NtOpenProcessTrampoline(ProcessHandle, DesiredAccess, ObjectAttributes, ClientId);
+	if (!VirtualAddress) return PreviousStatus;
 	for (uint64_t i = 0; i < eProtectedProcessIds; i++) if ((uint64_t)VirtualAddress->UniqueProcess == ProtectedProcessIds[i])
 	{
+		NtClose(*ProcessHandle);
 		UnlockAndFreeMappedPages(Mdl, VirtualAddress);
 		return STATUS_ACCESS_DENIED;
 	}
 	UnlockAndFreeMappedPages(Mdl, VirtualAddress);
-	return NtOpenProcessTrampoline(ProcessHandle, DesiredAccess, ObjectAttributes, ClientId);
+	return PreviousStatus;
 }
 
 NtSetContextThread_t NtSetContextThreadTrampoline;
@@ -351,13 +360,15 @@ NTSTATUS NtSetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 	}
 	error:
 	*/
-	
 	return NtSetContextThreadTrampoline(Thread, Context);
 }
 
 NtGetContextThread_t NtGetContextThreadTrampoline;
 NTSTATUS NtGetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 {
+	// prevent recursive calls from hooks
+	if (IsKernelModeCall()) return NtGetContextThreadTrampoline(Thread, Context);
+
 	// get results before modifying them
 	NTSTATUS Code = NtGetContextThreadTrampoline(Thread, Context);
 	if (!NT_SUCCESS(Code)) return Code;
@@ -382,84 +393,56 @@ NTSTATUS NtGetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 // ThreadHideFromDebugger Threads
 PETHREAD* THFDThreads = {};
 uint16_t THFDNext = 0;
-NtQueryInformationThread_t NtQueryInformationThreadTrampoline;
-NTSTATUS NtQueryInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, PULONG ReturnLength)
+extern "C" NTSTATUS NtQueryInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, PULONG ReturnLength);
+extern "C" NtQueryInformationThread_t NtQueryInformationThreadTrampoline; NtQueryInformationThread_t NtQueryInformationThreadTrampoline;
+extern "C" AHCODES NtQueryInformationThreadCallback(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, PULONG ReturnLength, NTSTATUS* Status)
 {
-	NTSTATUS Code = NtQueryInformationThreadTrampoline(ThreadHandle, ThreadInformationClass, ThreadInformation, ThreadInformationLength, ReturnLength);
-	if (!NT_SUCCESS(Code)) return Code; // invalid handles shouldnt pass
-	if (ThreadInformationClass == ThreadHideFromDebugger)
+	// prevent recursive calls from hooks
+	if (IsKernelModeCall() || ThreadInformationClass != ThreadHideFromDebugger || !ThreadInformation || !MmIsAddressValid(ThreadInformation)) return RETURN_NORMAL;
+	PETHREAD Thread = {};
+	NTSTATUS status = ObReferenceObjectByHandle(ThreadHandle, GENERIC_ALL, *PsThreadType, KernelMode, (void**)&Thread, NULL);
+	if (!NT_SUCCESS(status)) return RETURN_NORMAL;
+	ObfDereferenceObject(Thread);
+	for (uint64_t i = 0; i < THFDNext; i++)
 	{
-		PETHREAD Thread = {};
-		NTSTATUS status = ObReferenceObjectByHandle(ThreadHandle, GENERIC_ALL, *PsThreadType, KernelMode, (void**)&Thread, NULL);
-		if (!NT_SUCCESS(status))
+		if (Thread == THFDThreads[i])
 		{
-			KernelPrint("Somehow failed with code %lu\n", status);
-			return Code;
-		}
-		ObfDereferenceObject(Thread);
-		for (uint64_t i = 0; i < THFDNext; i++)
-		{
-			if (Thread == THFDThreads[i])
-			{
-				if (*(uint64_t*)((uint64_t)Thread + ETHREAD_FLAGS) & 4) *(bool*)ThreadInformation = true; // thread is definitely hidden
-				break;
-			}
+			*(bool*)ThreadInformation = true; // thread is definitely hidden
+			if (ReturnLength && ThreadInformationLength >= 1 && MmIsAddressValid(ReturnLength)) *ReturnLength = 1;
+			break;
 		}
 	}
-	return Code;
+	*Status = STATUS_SUCCESS;
+	return RETURN_DETOURED;
 }
 
-NtSetInformationThread_t NtSetInformationThreadTrampoline;
-NTSTATUS NtSetInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength)
+extern "C" NTSTATUS NtSetInformationThreadHook(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength);
+extern "C" NtSetInformationThread_t NtSetInformationThreadTrampoline; NtSetInformationThread_t NtSetInformationThreadTrampoline;
+extern "C" AHCODES NtSetInformationThreadCallback(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, NTSTATUS* Status)
 {
+	// prevent recursive calls from hooks
+	if (IsKernelModeCall()) return RETURN_NORMAL;
 	if (ThreadInformationClass == ThreadHideFromDebugger && !ThreadInformationLength)
 	{
 		PETHREAD Thread = {};
-		if (!NT_SUCCESS(ObReferenceObjectByHandle(ThreadHandle, GENERIC_ALL, *PsThreadType, KernelMode, (void**)&Thread, NULL))) return STATUS_INVALID_HANDLE;
+		NTSTATUS Code = ObReferenceObjectByHandle(ThreadHandle, GENERIC_ALL, *PsThreadType, KernelMode, (void**)&Thread, NULL);
+		if (!NT_SUCCESS(Code)) return RETURN_NORMAL;
 		ObfDereferenceObject(Thread);
 		THFDThreads[THFDNext] = Thread;
 		++THFDNext;
-		return STATUS_SUCCESS;
+		*Status = STATUS_SUCCESS;
+		return RETURN_DETOURED;
 	}
-	/*
-	if (ThreadInformationClass == ThreadWow64Context && ThreadInformation && ThreadInformationLength == sizeof(WOW64_CONTEXT) && MmIsAddressValid(ThreadInformation))
-	{
-		// lock the pages in memory to prevent a crash
-		PMDL Mdl = {};
-		void* VirtualAddress = LockPagesAndCreateMapping(&Mdl, ThreadInformation, ThreadInformationLength);
-		if (!VirtualAddress) goto error;
-		ThreadInformation = VirtualAddress;
-
-		// create a kernel stack buffer to avoid read/write page faults on the pages (even though they are locked)
-		WOW64_CONTEXT Context = {};
-		memcpy(&Context, ThreadInformation, sizeof(WOW64_CONTEXT));
-		UnlockAndFreeMappedPages(Mdl, ThreadInformation);
-		Context.ContextFlags &= ~(0x10ul);
-		Context.Dr0 = 0;
-		Context.Dr1 = 0;
-		Context.Dr2 = 0;
-		Context.Dr3 = 0;
-		Context.Dr6 = 0;
-		Context.Dr7 = 0;
-
-		// change the execution mode to kernel mode then back to usermode to allow the kernel buffer to pass
-		PKTHREAD KThread = KeGetCurrentThread();
-		uint8_t PreviousMode = *(uint8_t*)((uint64_t)KThread + 0x232);
-		*(uint8_t*)((uint64_t)KThread + 0x232) = KernelMode; // Thread->PreviousMode = KernelMode
-		NTSTATUS Code = NtSetInformationThreadTrampoline(ThreadHandle, ThreadInformationClass, &Context, ThreadInformationLength);
-		*(uint8_t*)((uint64_t)KThread + 0x232) = PreviousMode; // Thread->PreviousMode = PreviousMode
-		return Code;
-	}
-	*/
-	return NtSetInformationThreadTrampoline(ThreadHandle, ThreadInformationClass, ThreadInformation, ThreadInformationLength);
+	return RETURN_NORMAL;
 }
-
 
 uint16_t BlindedProcessNext = 0;
 uint64_t* BlindedProcesses = {};
 NtSystemDebugControl_t NtSystemDebugControlTrampoline;
 NTSTATUS NtSystemDebugControlHook(SYSDBG_COMMAND Command, PVOID InputBuffer, ULONG InputBufferLength, PVOID OutputBuffer, ULONG OutputBufferLength, PULONG ReturnLength)
 {
+	// prevent recursive calls from hooks
+	if (IsKernelModeCall()) return NtSystemDebugControlTrampoline(Command, InputBuffer, InputBufferLength, OutputBuffer, OutputBufferLength, ReturnLength);
 	auto ProcessId = (uint64_t)PsGetCurrentProcessId();
 	if (Command != SysDbgGetTriageDump && Command != SysDbgGetLiveKernelDump) for (uint64_t i = 0; i < BlindedProcessNext; i++) if (ProcessId == BlindedProcesses[i]) return STATUS_DEBUGGER_INACTIVE;
 	return NtSystemDebugControlTrampoline(Command, InputBuffer, InputBufferLength, OutputBuffer, OutputBufferLength, ReturnLength);
@@ -472,11 +455,15 @@ NTSTATUS NtCreateFileHook(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, POBJECT
 	return NtCreateFileTrampoline(FileHandle, DesiredAccess, ObjectAttributes, IoStatusBlock, AllocationSize, FileAttributes, ShareAccess, CreateDisposition, CreateOptions, EaBuffer, EaLength);
 }
 
-NtWriteFile_t NtWriteFileTrampoline;
-NTSTATUS NtWriteFileHook(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRoutine, PVOID ApcContext, PIO_STATUS_BLOCK IoStatusBlock, PVOID Buffer, ULONG Length, PLARGE_INTEGER ByteOffset, PULONG Key)
+extern "C" NTSTATUS NtWriteFileHook(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRoutine, PVOID ApcContext, PIO_STATUS_BLOCK IoStatusBlock, PVOID Buffer, ULONG Length, PLARGE_INTEGER ByteOffset, PULONG Key);
+extern "C" NtWriteFile_t NtWriteFileTrampoline; NtWriteFile_t NtWriteFileTrampoline;
+extern "C" NTSTATUS NtWriteFileCallback(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRoutine, PVOID ApcContext, PIO_STATUS_BLOCK IoStatusBlock, PVOID Buffer, ULONG Length, PLARGE_INTEGER ByteOffset, PULONG Key, NTSTATUS PreviousStatus)
 {
+	// prevent recursive calls from hooks
+	if (IsKernelModeCall()) return PreviousStatus;
 	if (FileHandle == (void*)0x4556495244474244 && Buffer && Length > 0 && MmIsAddressValid(Buffer)) // "DBGDRIVE"
 	{
+		KernelPrint("written\n");
 		auto operation = (uint64_t)Event;
 		if (operation == BlindProcessFromDebugger || operation == SpoofProcessHandle)
 		{
@@ -521,12 +508,27 @@ NTSTATUS NtWriteFileHook(HANDLE FileHandle, HANDLE Event, PIO_APC_ROUTINE ApcRou
 			return STATUS_INVALID_HANDLE;
 		}
 	}
-	return NtWriteFileTrampoline(FileHandle, Event, ApcRoutine, ApcContext, IoStatusBlock, Buffer, Length, ByteOffset, Key);
+	return PreviousStatus;
 }
 
+NtUserFindWindowEx_t;
+extern "C" NTSTATUS __stdcall NtUserFindWindowExCallback(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName)
+{
+
+}
+
+/*
+* this function is not causing any problems at all for the file properties not showing in file explorer
+* best guess is its kdmapper and a custom mapper might need to be made
+*/
 // no dynamic hooks because that's reserved for private projects
 bool Hooking_CreateAllHooks()
 {
+	// used to access syscall tables that are not mapped to kernel space
+	PEPROCESS Explorer = GetProcessByName("explorer.exe");
+	KAPC_STATE AsyncronousProcedureCallState = {};
+	KeStackAttachProcess(Explorer, &AsyncronousProcedureCallState);
+
 	uint64_t ntoskrnl_size = 0;
 	auto ntoskrnl = (uint64_t)GetDriverBaseAddress("\\SystemRoot\\system32\\ntoskrnl.exe", &ntoskrnl_size);
 	if (!ntoskrnl)
@@ -535,11 +537,11 @@ bool Hooking_CreateAllHooks()
 		return false;
 	}
 
-	uint64_t win32k_size = 0;
-	auto win32k = (uint64_t)GetDriverBaseAddress("\\SystemRoot\\System32\\win32k.sys", &win32k_size);
-	if (!win32k)
+	uint64_t win32kfull_size = 0;
+	auto win32kfull = (uint64_t)GetDriverBaseAddress("\\SystemRoot\\System32\\win32kfull.sys", &win32kfull_size);
+	if (!win32kfull)
 	{
-		KernelPrint("Failed to get win32k\n");
+		KernelPrint("Failed to get win32kfull\n");
 		return false;
 	}
 
@@ -557,37 +559,51 @@ bool Hooking_CreateAllHooks()
 		return false;
 	}
 
-	auto NtQueryValueKey = (NtQueryValueKey_t)(ntoskrnl + NtQueryValueKey_offset);
-	auto NtOpenProcess = (NtOpenProcess_t)GetSystemExport((void*)ntoskrnl, "NtOpenProcess");
-	auto NtQueryInformationProcess = (NtQueryInformationProcess_t)GetSystemExport((void*)ntoskrnl, "NtQueryInformationProcess");
-	auto NtSystemDebugControl = (NtSystemDebugControl_t)(ntoskrnl + NtSystemDebugControl_offset);
-	auto NtSetInformationThread = (NtSetInformationThread_t)GetSystemExport((void*)ntoskrnl, "NtSetInformationThread");
-	auto NtSetContextThread = (NtSetContextThread_t)(ntoskrnl + NtSetContextThread_offset);
-	auto NtGetContextThread = (NtGetContextThread_t)(ntoskrnl + NtGetContextThread_offset);
-	auto NtUserFindWindowEx = (NtUserFindWindowEx_t)(win32k + NtUserFindWindowEx_offset);
-	auto NtUserEnumDisplayDevices = (NtUserEnumDisplayDevices_t)(win32k + NtUserEnumDisplayDevices_offset);
-	auto NtUserDisplayConfigGetDeviceInfo = (NtUserDisplayConfigGetDeviceInfo_t)(win32k + NtUserDisplayConfigGetDeviceInfo_offset);
-	auto CmOpenKey = (CmOpenKey_t)(ntoskrnl + CmOpenKey_offset);
-	auto NtOpenKey = (NtOpenKey_t)(ntoskrnl + NtOpenKey_offset);
-	auto NtOpenKeyEx = (NtOpenKeyEx_t)(ntoskrnl + NtOpenKeyEx_offset);
-	auto NtQuerySystemInformation = (NtQuerySystemInformation_t)(GetSystemExport((void*)ntoskrnl, "NtQuerySystemInformation"));
-	auto NtCreateFile = (NtCreateFile_t)(GetSystemExport((void*)ntoskrnl, "NtCreateFile"));
-	auto NtWriteFile = (NtWriteFile_t)(GetSystemExport((void*)ntoskrnl, "NtWriteFile"));
-	auto NtQueryInformationThread = (NtQueryInformationThread_t)(GetSystemExport((void*)ntoskrnl, "NtQueryInformationThread"));
-	_NtLockVirtualMemory = (NtLockVirtualMemory_t)(ntoskrnl + NtLockVirtualMemory_offset);
-	_NtUnlockVirtualMemory = (NtUnlockVirtualMemory_t)(ntoskrnl + NtUnlockVirtualMemory_offset);
-	CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
+	THFDThreads = (PETHREAD*)ExAllocatePool(NonPagedPool, 0x3000);
+	if (!THFDThreads)
+	{
+		KernelPrint("Failed to allocate THFD Table\n");
+		return false;
+	}
+
+	PSERVICE_DESCRIPTOR_TABLE_FILTER ServiceTable = GetSDTFSyscallServiceTable();
+	if (!ServiceTable)
+	{
+		KernelPrint("Failed to get service table\n");
+		return false;
+	}
+	 
+	auto NtQueryValueKey = (NtQueryValueKey_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryValueKeyNumber);
+	auto NtOpenProcess = (NtOpenProcess_t)GetSyscallExportFromServiceTable(ServiceTable, NtOpenProcessNumber);
+	auto NtQueryInformationProcess = (NtQueryInformationProcess_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryInformationProcessNumber);
+	auto NtSystemDebugControl = (NtSystemDebugControl_t)GetSyscallExportFromServiceTable(ServiceTable, NtSystemDebugControlNumber);
+	auto NtSetInformationThread = (NtSetInformationThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtSetInformationThreadNumber);
+	auto NtSetContextThread = (NtSetContextThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtSetContextThreadNumber);
+	auto NtGetContextThread = (NtGetContextThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtGetContextThreadNumber);
+	auto NtUserFindWindowEx = (NtUserFindWindowEx_t)GetSystemExport((void*)win32kfull, "NtUserFindWindowEx");
+	//auto NtUserEnumDisplayDevices = (NtUserEnumDisplayDevices_t)GetSyscallExportFromServiceTable(ServiceTable, NtUserEnumDisplayDevicesNumber);
+	//auto NtUserDisplayConfigGetDeviceInfo = (NtUserDisplayConfigGetDeviceInfo_t)GetSyscallExportFromServiceTable(ServiceTable, NtUserDisplayConfigGetDeviceInfoNumber);
+	auto NtOpenKey = (NtOpenKey_t)GetSyscallExportFromServiceTable(ServiceTable, NtOpenKeyNumber);
+	auto CmOpenKey = (CmOpenKey_t)GetAddressFromThunk(NtOpenKey);
+	auto NtOpenKeyEx = (NtOpenKeyEx_t)GetSyscallExportFromServiceTable(ServiceTable, NtOpenKeyExNumber);
+	auto NtQuerySystemInformation = (NtQuerySystemInformation_t)GetSyscallExportFromServiceTable(ServiceTable, NtQuerySystemInformationNumber);
+	auto NtCreateFile = (NtCreateFile_t)GetSyscallExportFromServiceTable(ServiceTable, NtCreateFileNumber);
+	auto NtWriteFile = (NtWriteFile_t)GetSyscallExportFromServiceTable(ServiceTable, NtWriteFileNumber);
+	auto NtQueryInformationThread = (NtQueryInformationThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryInformationThreadNumber);
+	KeUnstackDetachProcess(&AsyncronousProcedureCallState);
+	//_NtLockVirtualMemory = (NtLockVirtualMemory_t)GetSyscallExportFromServiceTable(ServiceTable, NtLockVirtualMemoryNumber);
+	//_NtUnlockVirtualMemory = (NtUnlockVirtualMemory_t)(ntoskrnl + NtUnlockVirtualMemory_offset);
+	//CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
 	CreateHook(CmOpenKey, (void*)CmOpenKeyHook, (void**)&CmOpenKeyTrampoline, (PBYTE)CmOpenKeyBytes, sizeof(CmOpenKeyBytes));
 	CreateHook(NtQuerySystemInformation, (void*)NtQuerySystemInformationHook, (void**)&NtQuerySystemInformationTrampoline, (PBYTE)NtQuerySystemInformationBytes, sizeof(NtQuerySystemInformationBytes));
 	CreateHook(NtOpenProcess, (void*)NtOpenProcessHook, (void**)&NtOpenProcessTrampoline, (PBYTE)NtOpenProcessBytes, sizeof(NtOpenProcessBytes));
 	CreateHook(NtSetInformationThread, (void*)NtSetInformationThreadHook, (void**)&NtSetInformationThreadTrampoline, (PBYTE)NtSetInformationThreadBytes, sizeof(NtSetInformationThreadBytes));
 	CreateHook(NtQueryInformationProcess, (void*)NtQueryInformationProcessHook, (void**)&NtQueryInformationProcessTrampoline, (PBYTE)NtQueryInformationProcessBytes, sizeof(NtQueryInformationProcessBytes));
-	CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
 	CreateHook(NtSystemDebugControl, (void*)NtSystemDebugControlHook, (void**)&NtSystemDebugControlTrampoline, (PBYTE)NtSystemDebugControlBytes, sizeof(NtSystemDebugControlBytes));
 	//CreateHook(NtCreateFile, (void*)NtCreateFileHook, (void**)&NtCreateFileTrampoline, (PBYTE)NtCreateFileBytes, sizeof(NtCreateFileBytes));
 	CreateHook(NtWriteFile, (void*)NtWriteFileHook, (void**)&NtWriteFileTrampoline, (PBYTE)NtWriteFileBytes, sizeof(NtWriteFileBytes));
 	CreateHook(NtGetContextThread, (void*)NtGetContextThreadHook, (void**)&NtGetContextThreadTrampoline, (PBYTE)NtGetContextThreadBytes, sizeof(NtGetContextThreadBytes));
-	CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
+	//CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
 	CreateHook(NtQueryInformationThread, (void*)NtQueryInformationThreadHook, (void**)&NtQueryInformationThreadTrampoline, (PBYTE)NtQueryInformationThreadBytes, sizeof(NtQueryInformationThreadBytes));
 	return true;
 }
