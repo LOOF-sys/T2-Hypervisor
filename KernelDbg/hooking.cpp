@@ -8,7 +8,7 @@ using NtSystemDebugControl_t = NTSTATUS(__stdcall*)(SYSDBG_COMMAND Command, PVOI
 using NtSetInformationThread_t = NTSTATUS(__stdcall*)(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength);
 using NtSetContextThread_t = NTSTATUS(__stdcall*)(HANDLE Thread, PCONTEXT Context);
 using NtGetContextThread_t = NTSTATUS(__stdcall*)(HANDLE Thread, PCONTEXT Context);
-using NtUserFindWindowEx_t = NTSTATUS(__stdcall*)(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName);
+using NtUserFindWindowEx_t = HWND(__stdcall*)(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName);
 using NtUserEnumDisplayDevices_t = NTSTATUS(__stdcall*)(UNICODE_STRING* DisplayDeviceName, DWORD iDevNum, int Unk1, DWORD dwFlags);
 using NtUserDisplayConfigGetDeviceInfo_t = NTSTATUS(__stdcall*)(void* requestPacket);
 using CmOpenKey_t = NTSTATUS(__stdcall*)(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions, int Unk1); // Unk1 = stack variable
@@ -21,11 +21,7 @@ using NtLockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID* 
 using NtUnlockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToUnlock, ULONG MapType);
 using NtQueryInformationThread_t = NTSTATUS(__stdcall*)(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, PULONG ReturnLength);
 using AsmSetupTrampoline_t = void(__stdcall*)(void* Address);
-
-NtLockVirtualMemory_t _NtLockVirtualMemory;
-NtUnlockVirtualMemory_t _NtUnlockVirtualMemory;
-NTSTATUS __stdcall NtLockVirtualMemory(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToLock, ULONG MapType) {return _NtLockVirtualMemory(ProcessHandle, BaseAddress, NumberOfBytesToLock, MapType);}
-NTSTATUS __stdcall NtUnlockVirtualMemory(HANDLE ProcessHandle, PVOID* BaseAddress, PSIZE_T NumberOfBytesToLock, ULONG MapType) { return _NtUnlockVirtualMemory(ProcessHandle, BaseAddress, NumberOfBytesToLock, MapType); }
+using NtUserGetWindowProcessHandle_t = HANDLE(__stdcall*)(HWND Window, ACCESS_MASK AccessRights);
 
 struct ExitRoutine_t
 {
@@ -511,12 +507,46 @@ extern "C" NTSTATUS NtWriteFileCallback(HANDLE FileHandle, HANDLE Event, PIO_APC
 	return PreviousStatus;
 }
 
-NtUserFindWindowEx_t;
-extern "C" NTSTATUS __stdcall NtUserFindWindowExCallback(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName)
+/*
+// for spoofing obtaining window handles for protected processes
+extern "C" HANDLE __stdcall NtUserGetWindowProcessHandleHook(HWND Window);
+extern "C" NtUserGetWindowProcessHandle_t NtUserGetWindowProcessHandleTrampoline; NtUserGetWindowProcessHandle_t NtUserGetWindowProcessHandleTrampoline;
+extern "C" AHCODES __stdcall NtUserGetWindowProcessHandleCallback(HWND Window, ACCESS_MASK AccessRights)
 {
+	if (IsKernelModeCall()) return RETURN_NORMAL;
 
+	return RETURN_NORMAL;
 }
+HANDLE __stdcall NtUserGetWindowProcessHandle(HWND Window, ACCESS_MASK AccessRights) { return NtUserGetWindowProcessHandleTrampoline(Window, AccessRights); }
 
+// for spoofing FindWindow
+extern "C" HWND __stdcall NtUserFindWindowExHook(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName);
+extern "C" NtUserFindWindowEx_t NtUserFindWindowExTrampoline; NtUserFindWindowEx_t NtUserFindWindowExTrampoline;
+extern "C" AHCODES __stdcall NtUserFindWindowExCallback(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName, HWND* Window) // this is a post hook setup
+{
+	if (IsKernelModeCall()) return RETURN_NORMAL;
+
+	HANDLE Process = NtUserGetWindowProcessHandle(*Window, PROCESS_DUP_HANDLE | PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE | SYNCHRONIZE);
+	if (!Process) return RETURN_NORMAL;
+
+	PEPROCESS ActualProcess = {};
+	NTSTATUS Code = ObReferenceObjectByHandle(Process, GENERIC_ALL, *PsProcessType, KernelMode, (void**)&ActualProcess, NULL);
+	if (!NT_SUCCESS(Code)) return RETURN_NORMAL;
+	ObfDereferenceObject(ActualProcess);
+
+	// check if the process is protected from scanning
+	uint64_t ProcessId = *(uint64_t*)((uint64_t)Process + PEPROCESS_PROCESS_ID);
+	for (uint64_t i = 0; i < eProtectedProcessIds; i++)
+	{
+		if (ProtectedProcessIds[i] == ProcessId) // get rid of general detection of windows but not FindWindow
+		{
+			*Window = 0;
+			return RETURN_DETOURED;
+		}
+	}
+	return RETURN_NORMAL;
+}
+*/
 /*
 * this function is not causing any problems at all for the file properties not showing in file explorer
 * best guess is its kdmapper and a custom mapper might need to be made
@@ -581,8 +611,7 @@ bool Hooking_CreateAllHooks()
 	auto NtSetContextThread = (NtSetContextThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtSetContextThreadNumber);
 	auto NtGetContextThread = (NtGetContextThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtGetContextThreadNumber);
 	auto NtUserFindWindowEx = (NtUserFindWindowEx_t)GetSystemExport((void*)win32kfull, "NtUserFindWindowEx");
-	//auto NtUserEnumDisplayDevices = (NtUserEnumDisplayDevices_t)GetSyscallExportFromServiceTable(ServiceTable, NtUserEnumDisplayDevicesNumber);
-	//auto NtUserDisplayConfigGetDeviceInfo = (NtUserDisplayConfigGetDeviceInfo_t)GetSyscallExportFromServiceTable(ServiceTable, NtUserDisplayConfigGetDeviceInfoNumber);
+	auto NtUserGetWindowProcessHandle = (NtUserGetWindowProcessHandle_t)GetSystemExport((void*)win32kfull, "NtUserGetWindowProcessHandle");
 	auto NtOpenKey = (NtOpenKey_t)GetSyscallExportFromServiceTable(ServiceTable, NtOpenKeyNumber);
 	auto CmOpenKey = (CmOpenKey_t)GetAddressFromThunk(NtOpenKey);
 	auto NtOpenKeyEx = (NtOpenKeyEx_t)GetSyscallExportFromServiceTable(ServiceTable, NtOpenKeyExNumber);
