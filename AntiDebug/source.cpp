@@ -24,8 +24,8 @@ void ProtectProcess()
 {
     auto string = (char*)VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!string) return;
-    memcpy(string, "ptarget.exe", sizeof("ptarget.exe"));
-    if (!NT_SUCCESS(NtWriteFile((void*)0x4556495244474244, (HANDLE)1, 0, 0, 0, string, sizeof("ptarget.exe"), 0, 0)))
+    memcpy(string, "ptarget_ce.exe", sizeof("ptarget_ce.exe"));
+    if (!NT_SUCCESS(NtWriteFile((void*)0x4556495244474244, (HANDLE)1, 0, 0, 0, string, sizeof("ptarget_ce.exe"), 0, 0)))
     {
         printf("Driver communication failed\n");
         return;
@@ -42,12 +42,14 @@ void TryAndGetHandleOfProtectedProcess()
         return;
     }
 
+    bool Found = false;
     PROCESSENTRY32 ProcessEntry = {};
     ProcessEntry.dwSize = sizeof(ProcessEntry);
     while (Process32Next(Snapshot, &ProcessEntry))
     {
         if (!memcmp(ProcessEntry.szExeFile, "ptarget.exe", sizeof("ptarget.exe") - 1))
         {
+            Found = true;
             HANDLE Try = OpenProcess(PROCESS_ALL_ACCESS, false, ProcessEntry.th32ProcessID);
             if (!Try || Try == INVALID_HANDLE_VALUE)
             {
@@ -56,7 +58,9 @@ void TryAndGetHandleOfProtectedProcess()
             }
         }
     }
-    std::cout << "Access to process worked" << std::endl;
+
+    if (Found) std::cout << "Access to process worked" << std::endl;
+    else std::cout << "Process is not open" << std::endl;
 }
 
 void NtSetThreadInformationCheck()

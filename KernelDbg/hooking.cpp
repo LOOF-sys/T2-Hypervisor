@@ -469,6 +469,7 @@ extern "C" NTSTATUS NtWriteFileCallback(HANDLE FileHandle, HANDLE Event, PIO_APC
 
 			if (operation == SpoofProcessHandle)
 			{
+				KernelPrint("Added PID %llu\n", *(uint64_t*)((uint64_t)Process + PEPROCESS_PROCESS_ID));
 				ProtectedProcessIds[eProtectedProcessIds] = *(uint64_t*)((uint64_t)Process + PEPROCESS_PROCESS_ID);
 				++eProtectedProcessIds;
 				return STATUS_SUCCESS;
@@ -533,46 +534,10 @@ OB_PREOP_CALLBACK_STATUS PobPreOperationCallback(PVOID RegistrationContext, POB_
 	return OB_PREOP_SUCCESS;
 }
 
-/* these functions are meant for windows spoofing but arent very useful
-// for spoofing obtaining window handles for protected processes
-extern "C" HANDLE __stdcall NtUserGetWindowProcessHandleHook(HWND Window);
-extern "C" NtUserGetWindowProcessHandle_t NtUserGetWindowProcessHandleTrampoline; NtUserGetWindowProcessHandle_t NtUserGetWindowProcessHandleTrampoline;
-extern "C" AHCODES __stdcall NtUserGetWindowProcessHandleCallback(HWND Window, ACCESS_MASK AccessRights)
+void PobPostOperationCallback(PVOID RegistrationContext, POB_POST_OPERATION_INFORMATION OperationInformation)
 {
-	if (IsKernelModeCall()) return RETURN_NORMAL;
-
-	return RETURN_NORMAL;
+	return;
 }
-HANDLE __stdcall NtUserGetWindowProcessHandle(HWND Window, ACCESS_MASK AccessRights) { return NtUserGetWindowProcessHandleTrampoline(Window, AccessRights); }
-
-// for spoofing FindWindow
-extern "C" HWND __stdcall NtUserFindWindowExHook(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName);
-extern "C" NtUserFindWindowEx_t NtUserFindWindowExTrampoline; NtUserFindWindowEx_t NtUserFindWindowExTrampoline;
-extern "C" AHCODES __stdcall NtUserFindWindowExCallback(HWND ParentWindow, HWND WindowChildAfter, LPCSTR WindowClass, LPCSTR WindowName, HWND* Window) // this is a post hook setup
-{
-	if (IsKernelModeCall()) return RETURN_NORMAL;
-
-	HANDLE Process = NtUserGetWindowProcessHandle(*Window, PROCESS_DUP_HANDLE | PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE | SYNCHRONIZE);
-	if (!Process) return RETURN_NORMAL;
-
-	PEPROCESS ActualProcess = {};
-	NTSTATUS Code = ObReferenceObjectByHandle(Process, GENERIC_ALL, *PsProcessType, KernelMode, (void**)&ActualProcess, NULL);
-	if (!NT_SUCCESS(Code)) return RETURN_NORMAL;
-	ObfDereferenceObject(ActualProcess);
-
-	// check if the process is protected from scanning
-	uint64_t ProcessId = *(uint64_t*)((uint64_t)Process + PEPROCESS_PROCESS_ID);
-	for (uint64_t i = 0; i < eProtectedProcessIds; i++)
-	{
-		if (ProtectedProcessIds[i] == ProcessId) // get rid of general detection of windows but not FindWindow
-		{
-			*Window = 0;
-			return RETURN_DETOURED;
-		}
-	}
-	return RETURN_NORMAL;
-}
-*/
 
 // no dynamic hooks because that's reserved for private projects
 bool Hooking_CreateAllHooks()
@@ -630,13 +595,18 @@ bool Hooking_CreateAllHooks()
 	OperationRegisteration.ObjectType = PsProcessType;
 	OperationRegisteration.Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;
 	OperationRegisteration.PreOperation = PobPreOperationCallback;
+	//OperationRegisteration.PostOperation = PobPostOperationCallback;
+
+	UNICODE_STRING Altitude = {};
+	Altitude.Buffer = (PWCH)L"423245.2831535";
+	Altitude.Length = sizeof(L"423245.2831535") - 2;
+	Altitude.MaximumLength = sizeof(L"423245.2831535");
 
 	OB_CALLBACK_REGISTRATION CallbackRegisteration = {};
+	CallbackRegisteration.OperationRegistrationCount = 1;
 	CallbackRegisteration.Version = OB_FLT_REGISTRATION_VERSION;
-	CallbackRegisteration.OperationRegistration;
-
-	HANDLE RegisterationHandle = nullptr;
-	ObRegisterCallbacks(&CallbackRegisteration, &RegisterationHandle);
+	CallbackRegisteration.Altitude = Altitude;
+	CallbackRegisteration.OperationRegistration = &OperationRegisteration;
 
 	auto NtQueryValueKey = (NtQueryValueKey_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryValueKeyNumber);
 	auto NtOpenProcess = (NtOpenProcess_t)GetSyscallExportFromServiceTable(ServiceTable, NtOpenProcessNumber);
@@ -655,6 +625,11 @@ bool Hooking_CreateAllHooks()
 	auto NtWriteFile = (NtWriteFile_t)GetSyscallExportFromServiceTable(ServiceTable, NtWriteFileNumber);
 	auto NtQueryInformationThread = (NtQueryInformationThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryInformationThreadNumber);
 	KeUnstackDetachProcess(&AsyncronousProcedureCallState);
+	DisableNtosFunctionSanitization(GetSystemExport((void*)ntoskrnl, "ObRegisterCallbacks"));
+
+	HANDLE RegisterationHandle = nullptr;
+	NTSTATUS Code = ObRegisterCallbacks(&CallbackRegisteration, &RegisterationHandle);
+	if (!NT_SUCCESS(Code)) KernelPrint("ObProcessCallback not registered: %p\n", (uint64_t)Code);
 	//_NtLockVirtualMemory = (NtLockVirtualMemory_t)GetSyscallExportFromServiceTable(ServiceTable, NtLockVirtualMemoryNumber);
 	//_NtUnlockVirtualMemory = (NtUnlockVirtualMemory_t)(ntoskrnl + NtUnlockVirtualMemory_offset);
 	//CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));

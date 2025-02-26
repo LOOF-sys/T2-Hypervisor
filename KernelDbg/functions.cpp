@@ -52,7 +52,7 @@ void DeescalatePrivilege()
 
 void UnlockAndFreeMappedPages(PMDL MemoryDescriptorList, void* VirtualAddress)
 {
-	if (!MmIsAddressValid(VirtualAddress) || !MmIsAddressValid(MemoryDescriptorList->StartVa)) return;
+	if (!MmIsAddressValid(VirtualAddress) || !MmIsAddressValid(MemoryDescriptorList->StartVa) || !MmIsAddressValid((void*)((uint64_t)MemoryDescriptorList->StartVa + MemoryDescriptorList->ByteOffset))) return;
 	MmUnmapLockedPages(VirtualAddress, MemoryDescriptorList);
 	MmUnlockPages(MemoryDescriptorList);
 	IoFreeMdl(MemoryDescriptorList);
@@ -170,6 +170,7 @@ PEPROCESS GetProcessByName(const char* ProcessName)
 		if (ThisProcessId == ProcessId) return process;
 		process = (PEPROCESS)((uint64_t)((PLIST_ENTRY)((uint64_t)process + 0x448))->Flink - 0x448);
 	} while (process != FirstSystemProcess);
+	KernelPrint("could not find PEPROCESS object\n");
 	return nullptr;
 }
 
@@ -292,6 +293,7 @@ uint8_t* SignatureScanFor(uint8_t* Address, uint64_t Range, const char* Signatur
 // signatures for hooks
 char KiSystemCall64ServiceDescriptorTable[] = "4C 8D 15 ?? ?? ?? ?? 4C 8D 1D ?? ?? ?? ??";
 char KiSystemCall64ServiceDescriptorTableFilter[] = "4C 8D 1D ?? ?? ?? ?? 4D 8B D3";
+char MmVerifyCallbackFunctionCheckFlags[] = "0F 84 ?? ?? ?? ?? BA ?? ?? ?? ?? E8 ?? ?? ?? ??";
 PSERVICE_DESCRIPTOR_TABLE GetSDTSyscallServiceTable() // Service Descriptor Table
 {
 	auto KiSystemCall64 = (void*)__readmsr(0xC0000082);
@@ -316,6 +318,34 @@ PSERVICE_DESCRIPTOR_TABLE_FILTER GetSDTFSyscallServiceTable() // Service Descrip
 	}
 	uint32_t offset = *(uint32_t*)(lea_r10_KeServiceDescriptorTableFilter + 3); // offset to KeServiceDescriptorTableFilter
 	return (PSERVICE_DESCRIPTOR_TABLE_FILTER)(lea_r10_KeServiceDescriptorTableFilter + 7 + offset); // (+7 for instruction length) return KeServiceDescriptorTableFilter;
+}
+
+/*
+* mov rax, 1
+* ret
+* nop
+* nop
+* nop
+* nop ; just incase of instruction collision
+*/
+char PatchBytes[] = { 0x48,0xc7 ,0xc0 ,0x01 ,0x00 ,0x00 ,0x00, 0xC3, 0x90, 0x90, 0x90, 0x90 };
+void DisableNtosFunctionSanitization(void* ObRegisterCallbacks)
+{
+	uint8_t* jz_loc_140861B40 = SignatureScanFor((uint8_t*)ObRegisterCallbacks, 0x1000, MmVerifyCallbackFunctionCheckFlags, sizeof(MmVerifyCallbackFunctionCheckFlags) - 1); // used bigger signature
+	if (!jz_loc_140861B40)
+	{
+		KernelPrint("Failed to find signature [2]\n");
+		return;
+	}
+	uint8_t* call_MmVerifyCallbackFunctionCheckFlags = jz_loc_140861B40 + 11;
+	uint64_t offset = (0xFFFFFFFF00000000 | *(uint32_t*)(call_MmVerifyCallbackFunctionCheckFlags + 1)); // offset to MmVerifyCallbackFunctionCheckFlags
+	void* MmVerifyCallbackFunctionCheckFlags = (call_MmVerifyCallbackFunctionCheckFlags + 5 + offset); // (+5 for instruction length) & also does an overflow jump
+	uint64_t cr0 = __readcr0();
+	_disable();
+	__writecr0(cr0 & ~0x10000ull); // disable write protection
+	memcpy(MmVerifyCallbackFunctionCheckFlags, PatchBytes, sizeof(PatchBytes));
+	__writecr0(cr0);
+	_enable();
 }
 
 void* GetSyscallExportFromServiceTable(PSERVICE_DESCRIPTOR_TABLE_FILTER ServiceTable, uint32_t SyscallNumber)

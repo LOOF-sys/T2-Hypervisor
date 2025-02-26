@@ -22,3 +22,4 @@ PSERVICE_DESCRIPTOR_TABLE GetSDTSyscallServiceTable(); // Service Descriptor Tab
 void* GetSyscallExportFromServiceTable(PSERVICE_DESCRIPTOR_TABLE_FILTER ServiceTable, uint32_t SyscallNumber);
 void EscalatePrivilege();
 void DeescalatePrivilege();
+void DisableNtosFunctionSanitization(void* ObRegisterCallbacks);
