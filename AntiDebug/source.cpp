@@ -20,6 +20,45 @@ void ActivateDriverSpoofing()
     printf("Process blinded\n");
 }
 
+void ProtectProcess()
+{
+    auto string = (char*)VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!string) return;
+    memcpy(string, "ptarget.exe", sizeof("ptarget.exe"));
+    if (!NT_SUCCESS(NtWriteFile((void*)0x4556495244474244, (HANDLE)1, 0, 0, 0, string, sizeof("ptarget.exe"), 0, 0)))
+    {
+        printf("Driver communication failed\n");
+        return;
+    }
+    printf("Process protected\n");
+}
+
+void TryAndGetHandleOfProtectedProcess()
+{
+    HANDLE Snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (!Snapshot)
+    {
+        std::cout << "Snapshot could not be created, driver error?" << std::endl;
+        return;
+    }
+
+    PROCESSENTRY32 ProcessEntry = {};
+    ProcessEntry.dwSize = sizeof(ProcessEntry);
+    while (Process32Next(Snapshot, &ProcessEntry))
+    {
+        if (!memcmp(ProcessEntry.szExeFile, "ptarget.exe", sizeof("ptarget.exe") - 1))
+        {
+            HANDLE Try = OpenProcess(PROCESS_ALL_ACCESS, false, ProcessEntry.th32ProcessID);
+            if (!Try || Try == INVALID_HANDLE_VALUE)
+            {
+                std::cout << "Error: " << GetLastError() << " access denied to process" << std::endl;
+                return;
+            }
+        }
+    }
+    std::cout << "Access to process worked" << std::endl;
+}
+
 void NtSetThreadInformationCheck()
 {
 
@@ -123,6 +162,10 @@ int main()
     FindDebuggersAttached();
     system("pause");
     ActivateDriverSpoofing();
+    system("pause");
+    ProtectProcess();
+    system("pause");
+    TryAndGetHandleOfProtectedProcess();
     system("pause");
     while (true)
     {

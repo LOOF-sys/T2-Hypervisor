@@ -507,6 +507,32 @@ extern "C" NTSTATUS NtWriteFileCallback(HANDLE FileHandle, HANDLE Event, PIO_APC
 	return PreviousStatus;
 }
 
+OB_PREOP_CALLBACK_STATUS PobPreOperationCallback(PVOID RegistrationContext, POB_PRE_OPERATION_INFORMATION OperationInformation)
+{
+	for (uint64_t i = 0; i < eProtectedProcessIds; i++)
+	{
+		if (*(uint64_t*)((uint64_t)OperationInformation->Object + PEPROCESS_PROCESS_ID) == ProtectedProcessIds[i])
+		{
+			switch (OperationInformation->Operation)
+			{
+			case OB_OPERATION_HANDLE_CREATE:
+			{
+				OperationInformation->Parameters->CreateHandleInformation.DesiredAccess = 0;
+				break;
+			}
+			case OB_OPERATION_HANDLE_DUPLICATE:
+			{
+				OperationInformation->Parameters->DuplicateHandleInformation.DesiredAccess = 0;
+				break;
+			}
+			default:
+				break;
+			}
+		}
+	}
+	return OB_PREOP_SUCCESS;
+}
+
 /*
 // for spoofing obtaining window handles for protected processes
 extern "C" HANDLE __stdcall NtUserGetWindowProcessHandleHook(HWND Window);
@@ -547,10 +573,7 @@ extern "C" AHCODES __stdcall NtUserFindWindowExCallback(HWND ParentWindow, HWND 
 	return RETURN_NORMAL;
 }
 */
-/*
-* this function is not causing any problems at all for the file properties not showing in file explorer
-* best guess is its kdmapper and a custom mapper might need to be made
-*/
+
 // no dynamic hooks because that's reserved for private projects
 bool Hooking_CreateAllHooks()
 {
@@ -602,7 +625,19 @@ bool Hooking_CreateAllHooks()
 		KernelPrint("Failed to get service table\n");
 		return false;
 	}
-	 
+
+	OB_OPERATION_REGISTRATION OperationRegisteration = {};
+	OperationRegisteration.ObjectType = PsProcessType;
+	OperationRegisteration.Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;
+	OperationRegisteration.PreOperation = PobPreOperationCallback;
+
+	OB_CALLBACK_REGISTRATION CallbackRegisteration = {};
+	CallbackRegisteration.Version = OB_FLT_REGISTRATION_VERSION;
+	CallbackRegisteration.OperationRegistration;
+
+	HANDLE RegisterationHandle = nullptr;
+	ObRegisterCallbacks(&CallbackRegisteration, &RegisterationHandle);
+
 	auto NtQueryValueKey = (NtQueryValueKey_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryValueKeyNumber);
 	auto NtOpenProcess = (NtOpenProcess_t)GetSyscallExportFromServiceTable(ServiceTable, NtOpenProcessNumber);
 	auto NtQueryInformationProcess = (NtQueryInformationProcess_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryInformationProcessNumber);
@@ -625,7 +660,7 @@ bool Hooking_CreateAllHooks()
 	//CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
 	CreateHook(CmOpenKey, (void*)CmOpenKeyHook, (void**)&CmOpenKeyTrampoline, (PBYTE)CmOpenKeyBytes, sizeof(CmOpenKeyBytes));
 	CreateHook(NtQuerySystemInformation, (void*)NtQuerySystemInformationHook, (void**)&NtQuerySystemInformationTrampoline, (PBYTE)NtQuerySystemInformationBytes, sizeof(NtQuerySystemInformationBytes));
-	CreateHook(NtOpenProcess, (void*)NtOpenProcessHook, (void**)&NtOpenProcessTrampoline, (PBYTE)NtOpenProcessBytes, sizeof(NtOpenProcessBytes));
+	//CreateHook(NtOpenProcess, (void*)NtOpenProcessHook, (void**)&NtOpenProcessTrampoline, (PBYTE)NtOpenProcessBytes, sizeof(NtOpenProcessBytes));
 	CreateHook(NtSetInformationThread, (void*)NtSetInformationThreadHook, (void**)&NtSetInformationThreadTrampoline, (PBYTE)NtSetInformationThreadBytes, sizeof(NtSetInformationThreadBytes));
 	CreateHook(NtQueryInformationProcess, (void*)NtQueryInformationProcessHook, (void**)&NtQueryInformationProcessTrampoline, (PBYTE)NtQueryInformationProcessBytes, sizeof(NtQueryInformationProcessBytes));
 	CreateHook(NtSystemDebugControl, (void*)NtSystemDebugControlHook, (void**)&NtSystemDebugControlTrampoline, (PBYTE)NtSystemDebugControlBytes, sizeof(NtSystemDebugControlBytes));
