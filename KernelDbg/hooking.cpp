@@ -533,7 +533,7 @@ OB_PREOP_CALLBACK_STATUS PobPreOperationCallback(PVOID RegistrationContext, POB_
 	return OB_PREOP_SUCCESS;
 }
 
-/*
+/* these functions are meant for windows spoofing but arent very useful
 // for spoofing obtaining window handles for protected processes
 extern "C" HANDLE __stdcall NtUserGetWindowProcessHandleHook(HWND Window);
 extern "C" NtUserGetWindowProcessHandle_t NtUserGetWindowProcessHandleTrampoline; NtUserGetWindowProcessHandle_t NtUserGetWindowProcessHandleTrampoline;
