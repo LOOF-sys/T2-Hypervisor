@@ -114,6 +114,11 @@ void FindDebuggersAttached()
     if (!Hidden) std::cout << "Debugger detected #3" << std::endl;
 }
 
+bool CheckForTestMode()
+{
+
+}
+
 // searches processes PEB's for handles
 void FindBlacklistedHandles()
 {
@@ -149,6 +154,7 @@ void FindBlacklistedHandles()
 
 int main()
 {
+    std::cout << CheckForTestMode() << std::endl;
     bool Enabled = false;
     NtQuerySystemInformation(SystemKernelDebuggerFlags, &Enabled, 1, 0);
     std::cout << Enabled << std::endl;

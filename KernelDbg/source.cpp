@@ -4,11 +4,11 @@
 #include "functions.hpp"
 
 HANDLE Thread = {};
-void MainFunction(PVOID)
+void MainFunction(PVOID BaseAddress)
 {
 	KernelPrint("Entrypoint called\n");
 	PatchGuard_disable();
-	if (!Hooking_CreateAllHooks())
+	if (!Hooking_CreateAllHooks(BaseAddress))
 	{
 		KernelPrint("Failed to create hooks\n");
 		PsTerminateSystemThread(STATUS_SUCCESS);
@@ -19,11 +19,12 @@ void MainFunction(PVOID)
 	PsTerminateSystemThread(STATUS_SUCCESS);
 }
 
-NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegisteryPath)
+// for this driver we need to pass the Base Address of it and keep its PE header intact
+NTSTATUS DriverEntry(void* BaseAddress)
 {
 	OBJECT_ATTRIBUTES ObjectAttributes = {};
 	ObjectAttributes.Length = sizeof(ObjectAttributes);
 	ObjectAttributes.Attributes = OBJ_KERNEL_HANDLE;
-	PsCreateSystemThread(&Thread, DELETE | READ_CONTROL | SYNCHRONIZE | WRITE_DAC | WRITE_OWNER, NULL, NULL, NULL, MainFunction, NULL);
+	PsCreateSystemThread(&Thread, DELETE | READ_CONTROL | SYNCHRONIZE | WRITE_DAC | WRITE_OWNER, NULL, NULL, NULL, MainFunction, BaseAddress);
 	return 0;
 }

@@ -1,9 +1,9 @@
 #include "ntdll.h"
 #include "Source.hpp"
 
-#define SERVICE_NAME "Hypervisor"
-#define DRIVER_PATHA "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\Hypervisor"
-#define DRIVER_PATHW L"\\Registry\\Machine\\System\\CurrentControlSet\\Services\\Hypervisor"
+#define SERVICE_NAME "CrashTest"
+#define DRIVER_PATHA "\\Registry\\Machine\\System\\CurrentControlSet\\Services\\CrashTest"
+#define DRIVER_PATHW L"\\Registry\\Machine\\System\\CurrentControlSet\\Services\\CrashTest"
 
 int main()
 {
@@ -19,7 +19,7 @@ int main()
     }
 
     char DriverPath[MAX_PATH] = {};
-    if (!GetFullPathNameA("Hypervisor.sys", sizeof(DriverPath), DriverPath, NULL))
+    if (!GetFullPathNameA("kdbg.sys", sizeof(DriverPath), DriverPath, NULL))
     {
         std::cout << "Failed to get path" << std::endl;
         system("pause");

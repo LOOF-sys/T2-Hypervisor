@@ -22,6 +22,19 @@ using NtUnlockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID
 using NtQueryInformationThread_t = NTSTATUS(__stdcall*)(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, PULONG ReturnLength);
 using AsmSetupTrampoline_t = void(__stdcall*)(void* Address);
 using NtUserGetWindowProcessHandle_t = HANDLE(__stdcall*)(HWND Window, ACCESS_MASK AccessRights);
+//using RtlInsertInvertedFunctionTable_t = void(__stdcall*)(PINVERTED_FUNCTION_TABLE InvertedTable, PVOID ImageBase, ULONG SizeOfImage); old version of windows
+using RtlInsertInvertedFunctionTable_t = void(__stdcall*)(void* DllBaseAddress, uint64_t ImageSize); // using new windows version function type
+
+RtlInsertInvertedFunctionTable_t _RtlInsertInvertedFunctionTable;
+void RtlInsertInvertedFunctionTable(void* DllBaseAddress, uint64_t ImageSize)
+{
+	if (!_RtlInsertInvertedFunctionTable)
+	{
+		KernelPrint("Function \"RtlInsertInvertedFunctionTable\" does not exist\n");
+		return;
+	}
+	return _RtlInsertInvertedFunctionTable(DllBaseAddress, ImageSize);
+}
 
 struct ExitRoutine_t
 {
@@ -540,7 +553,7 @@ void PobPostOperationCallback(PVOID RegistrationContext, POB_POST_OPERATION_INFO
 }
 
 // no dynamic hooks because that's reserved for private projects
-bool Hooking_CreateAllHooks()
+bool Hooking_CreateAllHooks(void* BaseAddress)
 {
 	// used to access syscall tables that are not mapped to kernel space
 	PEPROCESS Explorer = GetProcessByName("explorer.exe");
@@ -624,9 +637,18 @@ bool Hooking_CreateAllHooks()
 	auto NtCreateFile = (NtCreateFile_t)GetSyscallExportFromServiceTable(ServiceTable, NtCreateFileNumber);
 	auto NtWriteFile = (NtWriteFile_t)GetSyscallExportFromServiceTable(ServiceTable, NtWriteFileNumber);
 	auto NtQueryInformationThread = (NtQueryInformationThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryInformationThreadNumber);
+	auto pRtlInsertInvertedFunctionTable = (RtlInsertInvertedFunctionTable_t)SignatureScanFor((uint8_t*)ntoskrnl, ntoskrnl_size, "48 8B C4 48 89 58 08 57 48 83 EC 40 48 83 60 ?? ?? 4C 8D 40 20 83 60 20 00 8B DA 48 8D 50 E8 C6 40 18 00 48 8B F9 E8 ?? ?? ?? ??", sizeof("48 8B C4 48 89 58 08 57 48 83 EC 40 48 83 60 ?? ?? 4C 8D 40 20 83 60 20 00 8B DA 48 8D 50 E8 C6 40 18 00 48 8B F9 E8 ?? ?? ?? ??") - 1);
+	_RtlInsertInvertedFunctionTable = pRtlInsertInvertedFunctionTable;
 	KeUnstackDetachProcess(&AsyncronousProcedureCallState);
 	DisableNtosFunctionSanitization(GetSystemExport((void*)ntoskrnl, "ObRegisterCallbacks"));
 
+	KernelPrint("driver base %p\n", BaseAddress);
+
+	// enable exception handling (patchguard needs to be off)
+	auto DosHeader = (PIMAGE_DOS_HEADER)BaseAddress;
+	auto PEHeader = (PIMAGE_NT_HEADERS)((uintptr_t)BaseAddress + DosHeader->e_lfanew);
+	RtlInsertInvertedFunctionTable(BaseAddress, PEHeader->OptionalHeader.SizeOfImage);
+	
 	HANDLE RegisterationHandle = nullptr;
 	NTSTATUS Code = ObRegisterCallbacks(&CallbackRegisteration, &RegisterationHandle);
 	if (!NT_SUCCESS(Code)) KernelPrint("ObProcessCallback not registered: %p\n", (uint64_t)Code);

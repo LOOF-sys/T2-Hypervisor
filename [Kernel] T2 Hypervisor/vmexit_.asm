@@ -61,10 +61,11 @@ vmexit_handler proc
 	mov [rsp], rcx
 	
 	; stdcall conversion
-	lea rcx, [rsp]
-	sub rsp, 8 ; this function generates retardedly so +8 stack space for the stack frame to work
+	lea rcx, [rsp] ; load stack argument (VMEXIT_REGISTERS*) before call to avoid having to realign everything
+	sub rsp, 32 ; setup for MSVC stack
+	mov [rsp], rcx ; VMEXIT_REGISTERS* registers
 	call cvmexit_handler
-	add rsp, 8
+	add rsp, 32
 	
 	; write instruction pointer
 	mov rax, 681Eh

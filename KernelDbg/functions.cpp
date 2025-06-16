@@ -50,12 +50,21 @@ void DeescalatePrivilege()
 	*(uint8_t*)((uint64_t)Thread + ETHREAD_PREVIOUS_MODE) = UserMode;
 }
 
+// this driver was built on the fact of no exception handling so thats why everything is done with mostly windows routines and page locking
 void UnlockAndFreeMappedPages(PMDL MemoryDescriptorList, void* VirtualAddress)
 {
 	if (!MmIsAddressValid(VirtualAddress) || !MmIsAddressValid(MemoryDescriptorList->StartVa) || !MmIsAddressValid((void*)((uint64_t)MemoryDescriptorList->StartVa + MemoryDescriptorList->ByteOffset))) return;
-	MmUnmapLockedPages(VirtualAddress, MemoryDescriptorList);
-	MmUnlockPages(MemoryDescriptorList);
-	IoFreeMdl(MemoryDescriptorList);
+	__try
+	{ // this is where almost all exceptions are occuring for now
+		MmUnmapLockedPages(VirtualAddress, MemoryDescriptorList);
+		MmUnlockPages(MemoryDescriptorList);
+		IoFreeMdl(MemoryDescriptorList);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		KernelPrint("Exception occured and handled with address %p\n", VirtualAddress);
+		return;
+	}
 }
 
 void* GetDriverBaseAddress(LPCSTR DriverName, uint64_t* ImageSize)
@@ -371,3 +380,58 @@ void* GetAddressFromThunk(void* Thunk)
 	}
 	return nullptr;
 }
+
+
+/* not in use because windows uses globals that would require constant updates to obtain or sig scanning
+// clone of windows function
+void RtlInsertInvertedFunctionTable(PINVERTED_FUNCTION_TABLE InvertedTable, PVOID ImageBase, ULONG SizeOfImage)
+{
+	ULONG CurrentSize;
+	PRUNTIME_FUNCTION FunctionTable;
+	ULONG Index = 0;
+	ULONG SizeOfTable;
+
+	// this is copied from the windows source code
+
+	KernelPrint("%p\n", InvertedTable);
+	if (InvertedTable->CurrentSize == InvertedTable->MaximumSize)
+	{
+		KernelPrint("Inverted Table size is maxed\n");
+		InvertedTable->Overflow = TRUE;
+		return;
+	}
+
+	CurrentSize = InvertedTable->CurrentSize;
+	if (CurrentSize)
+	{
+		for (Index = 0; Index < CurrentSize; Index++)
+		{
+			if (ImageBase < InvertedTable->TableEntry[Index].ImageBase)
+			{
+				// goes in order of base sizes i guess
+				break;
+			}
+		}
+
+		// visualize this in ur head to see why it makes sense (shifts the table to the right)
+		if (Index != CurrentSize) {
+			RtlMoveMemory(&InvertedTable->TableEntry[Index + 1],
+				&InvertedTable->TableEntry[Index],
+				(CurrentSize - Index) * sizeof(INVERTED_FUNCTION_TABLE_ENTRY));
+		}
+	}
+
+	auto DosHeader = (PIMAGE_DOS_HEADER)ImageBase;
+	auto NtHeaders = (PIMAGE_NT_HEADERS)((uintptr_t)ImageBase + DosHeader->e_lfanew);
+	FunctionTable = (PRUNTIME_FUNCTION)((uintptr_t)ImageBase + NtHeaders->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION].VirtualAddress);
+	SizeOfTable = NtHeaders->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION].Size;
+
+	// this is not tested at all
+	InvertedTable->TableEntry[Index].FunctionTable = FunctionTable;
+	InvertedTable->TableEntry[Index].ImageBase = ImageBase;
+	InvertedTable->TableEntry[Index].SizeOfImage = SizeOfImage;
+	InvertedTable->TableEntry[Index].SizeOfTable = SizeOfTable;
+	InvertedTable->CurrentSize += 1;
+	return;
+}
+*/

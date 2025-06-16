@@ -1,3 +1,3 @@
 #include <ntddk.h>
 
-bool Hooking_CreateAllHooks();
+bool Hooking_CreateAllHooks(void* BaseAddress);
