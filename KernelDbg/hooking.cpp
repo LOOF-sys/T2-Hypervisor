@@ -136,7 +136,7 @@ char NtCreateFileBytes[] = { 0x48,0x81,0xec,0x88,0x00,0x00,0x00, 0x33, 0xc0  ,0x
 char NtWriteFileBytes[] = { 0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10 };
 char NtQueryInformationThreadBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
 
-// this could be changed to a precall hook because of stability relating to these type of hooks failing
+// this could be changed to the assembly based postcall hook because of stability relating to these type of mainstream hooks failing
 NtQueryValueKey_t NtQueryValueKeyTrampoline;
 NTSTATUS NtQueryValueKeyHook(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VALUE_INFORMATION_CLASS KeyValueInformationClass, PVOID KeyValueInformation, ULONG Length, PULONG ResultLength)
 {
@@ -255,7 +255,7 @@ extern "C" NTSTATUS __stdcall CmOpenKeyCallback(PHANDLE KeyHandle, ACCESS_MASK D
 	return PreviousStatus;
 }
 
-// this might get upgraded to a precall hook now that we have SEH
+// this might get upgraded to the precall hook type now that we have SEH since mainstream hooks are not safe on windows kernel due to register corruption
 NtQuerySystemInformation_t NtQuerySystemInformationTrampoline;
 NTSTATUS NtQuerySystemInformationHook(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength)
 {
@@ -317,6 +317,7 @@ extern "C" NTSTATUS NtQueryInformationProcessCallback(HANDLE ProcessHandle, PROC
 	return PreviousStatus;
 }
 
+// post-hook
 uint16_t eProtectedProcessIds = 0;
 uint64_t* ProtectedProcessIds = {};
 extern "C" NTSTATUS NtOpenProcessHook(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PCLIENT_ID ClientId);
@@ -329,6 +330,7 @@ extern "C" NTSTATUS NtOpenProcessCallback(PHANDLE ProcessHandle, ACCESS_MASK Des
 	{
 		for (uint64_t i = 0; i < eProtectedProcessIds; i++) if ((uint64_t)ClientId->UniqueProcess == ProtectedProcessIds[i])
 		{
+			KernelPrint("Handle permission denied\n");
 			NtClose(*ProcessHandle);
 			return STATUS_ACCESS_DENIED;
 		}
@@ -340,42 +342,10 @@ extern "C" NTSTATUS NtOpenProcessCallback(PHANDLE ProcessHandle, ACCESS_MASK Des
 	return PreviousStatus;
 }
 
+// this probably wont be used
 NtSetContextThread_t NtSetContextThreadTrampoline;
 NTSTATUS NtSetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 {
-	/*
-	if (MmIsAddressValid(Context))
-	{
-		// lock the pages in memory and prevent a crash
-		PMDL Mdl = {};
-		void* VirtualAddress = LockPagesAndCreateMapping(&Mdl, Context, sizeof(CONTEXT));
-		if (!VirtualAddress) goto error;
-		Context = (PCONTEXT)VirtualAddress;
-
-		// done to circumvent the CPL check when using KM functions to allow kernel buffers
-		PKTHREAD KThread = KeGetCurrentThread();
-		uint8_t PreviousMode = *(uint8_t*)((uint64_t)KThread + 0x232);
-		*(uint8_t*)((uint64_t)KThread + 0x232) = KernelMode; // Thread->PreviousMode = KernelMode
-		
-		// prevents detection from writing into usermode buffers
-		CONTEXT ContextClone = {};
-		memcpy(&ContextClone, Context, sizeof(CONTEXT));
-		ContextClone.ContextFlags &= ~0x10ul; // remove debug flag
-		ContextClone.Dr0 = 0; // doesnt matter what value is set it will always be zero
-		ContextClone.Dr1 = 0;
-		ContextClone.Dr2 = 0;
-		ContextClone.Dr3 = 0;
-		ContextClone.Dr6 = 0;
-		ContextClone.Dr7 = 0;
-
-		// return and revert the CPL
-		UnlockAndFreeMappedPages(Mdl, Context);
-		NTSTATUS Code = NtSetContextThreadTrampoline(Thread, &ContextClone);
-		*(uint8_t*)((uint64_t)KThread + 0x232) = PreviousMode; // Thread->PreviousMode = previous CPL
-		return Code;
-	}
-	error:
-	*/
 	return NtSetContextThreadTrampoline(Thread, Context);
 }
 
@@ -465,7 +435,7 @@ NTSTATUS NtSystemDebugControlHook(SYSDBG_COMMAND Command, PVOID InputBuffer, ULO
 	return NtSystemDebugControlTrampoline(Command, InputBuffer, InputBufferLength, OutputBuffer, OutputBufferLength, ReturnLength);
 }
 
-// not in use currently
+// not in use currently, probably will be used later to track temp files used for mappings or something
 NtCreateFile_t NtCreateFileTrampoline;
 NTSTATUS NtCreateFileHook(PHANDLE FileHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PIO_STATUS_BLOCK IoStatusBlock, PLARGE_INTEGER AllocationSize, ULONG FileAttributes, ULONG ShareAccess, ULONG CreateDisposition, ULONG CreateOptions, PVOID EaBuffer, ULONG EaLength)
 {
@@ -529,29 +499,19 @@ extern "C" NTSTATUS NtWriteFileCallback(HANDLE FileHandle, HANDLE Event, PIO_APC
 	return PreviousStatus;
 }
 
+// these dont work to strip handle permissions, but they may be useful for later
 OB_PREOP_CALLBACK_STATUS PobPreOperationCallback(PVOID RegistrationContext, POB_PRE_OPERATION_INFORMATION OperationInformation)
 {
+	/*
 	for (uint64_t i = 0; i < eProtectedProcessIds; i++)
 	{
-		if (*(uint64_t*)((uint64_t)OperationInformation->Object + PEPROCESS_PROCESS_ID) == ProtectedProcessIds[i])
+		if (*(uint32_t*)((uint64_t)OperationInformation->Object + PEPROCESS_PROCESS_ID) == (uint32_t)ProtectedProcessIds[i])
 		{
-			switch (OperationInformation->Operation)
-			{
-			case OB_OPERATION_HANDLE_CREATE:
-			{
-				OperationInformation->Parameters->CreateHandleInformation.DesiredAccess = 0;
-				break;
-			}
-			case OB_OPERATION_HANDLE_DUPLICATE:
-			{
-				OperationInformation->Parameters->DuplicateHandleInformation.DesiredAccess = 0;
-				break;
-			}
-			default:
-				break;
-			}
+			OperationInformation->Parameters->CreateHandleInformation.DesiredAccess = 0;
+			OperationInformation->Parameters->DuplicateHandleInformation.DesiredAccess = 0;
 		}
 	}
+	*/
 	return OB_PREOP_SUCCESS;
 }
 
@@ -619,9 +579,9 @@ bool Hooking_CreateAllHooks(void* BaseAddress)
 	//OperationRegisteration.PostOperation = PobPostOperationCallback;
 
 	UNICODE_STRING Altitude = {};
-	Altitude.Buffer = (PWCH)L"423245.2831535";
-	Altitude.Length = sizeof(L"423245.2831535") - 2;
-	Altitude.MaximumLength = sizeof(L"423245.2831535");
+	Altitude.Buffer = (PWCH)L"320052.25";
+	Altitude.Length = sizeof(L"320052.25") - 2;
+	Altitude.MaximumLength = sizeof(L"320052.25");
 
 	OB_CALLBACK_REGISTRATION CallbackRegisteration = {};
 	CallbackRegisteration.OperationRegistrationCount = 1;
@@ -644,6 +604,7 @@ bool Hooking_CreateAllHooks(void* BaseAddress)
 	auto NtQuerySystemInformation = (NtQuerySystemInformation_t)GetSyscallExportFromServiceTable(ServiceTable, NtQuerySystemInformationNumber);
 	auto NtCreateFile = (NtCreateFile_t)GetSyscallExportFromServiceTable(ServiceTable, NtCreateFileNumber);
 	auto NtWriteFile = (NtWriteFile_t)GetSyscallExportFromServiceTable(ServiceTable, NtWriteFileNumber);
+	auto NtDuplicateHandle = nullptr;
 	auto NtQueryInformationThread = (NtQueryInformationThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryInformationThreadNumber);
 	auto pRtlInsertInvertedFunctionTable = (RtlInsertInvertedFunctionTable_t)SignatureScanFor((uint8_t*)ntoskrnl, ntoskrnl_size, "48 8B C4 48 89 58 08 57 48 83 EC 40 48 83 60 ?? ?? 4C 8D 40 20 83 60 20 00 8B DA 48 8D 50 E8 C6 40 18 00 48 8B F9 E8 ?? ?? ?? ??", sizeof("48 8B C4 48 89 58 08 57 48 83 EC 40 48 83 60 ?? ?? 4C 8D 40 20 83 60 20 00 8B DA 48 8D 50 E8 C6 40 18 00 48 8B F9 E8 ?? ?? ?? ??") - 1);
 	_RtlInsertInvertedFunctionTable = pRtlInsertInvertedFunctionTable;
@@ -657,22 +618,35 @@ bool Hooking_CreateAllHooks(void* BaseAddress)
 	auto PEHeader = (PIMAGE_NT_HEADERS)((uintptr_t)BaseAddress + DosHeader->e_lfanew);
 	RtlInsertInvertedFunctionTable(BaseAddress, PEHeader->OptionalHeader.SizeOfImage);
 	
+	// not useful for now but maybe in the future
 	HANDLE RegisterationHandle = nullptr;
 	NTSTATUS Code = ObRegisterCallbacks(&CallbackRegisteration, &RegisterationHandle);
 	if (!NT_SUCCESS(Code)) KernelPrint("ObProcessCallback not registered: %p\n", (uint64_t)Code);
-	//_NtLockVirtualMemory = (NtLockVirtualMemory_t)GetSyscallExportFromServiceTable(ServiceTable, NtLockVirtualMemoryNumber);
-	//_NtUnlockVirtualMemory = (NtUnlockVirtualMemory_t)(ntoskrnl + NtUnlockVirtualMemory_offset);
+
+	/* driver coms */
+	CreateHook(NtWriteFile, (void*)NtWriteFileHook, (void**)&NtWriteFileTrampoline, (PBYTE)NtWriteFileBytes, sizeof(NtWriteFileBytes));
+
+	/* spoofing query */
 	CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
 	CreateHook(CmOpenKey, (void*)CmOpenKeyHook, (void**)&CmOpenKeyTrampoline, (PBYTE)CmOpenKeyBytes, sizeof(CmOpenKeyBytes));
 	CreateHook(NtQuerySystemInformation, (void*)NtQuerySystemInformationHook, (void**)&NtQuerySystemInformationTrampoline, (PBYTE)NtQuerySystemInformationBytes, sizeof(NtQuerySystemInformationBytes));
-	//CreateHook(NtOpenProcess, (void*)NtOpenProcessHook, (void**)&NtOpenProcessTrampoline, (PBYTE)NtOpenProcessBytes, sizeof(NtOpenProcessBytes));
-	CreateHook(NtSetInformationThread, (void*)NtSetInformationThreadHook, (void**)&NtSetInformationThreadTrampoline, (PBYTE)NtSetInformationThreadBytes, sizeof(NtSetInformationThreadBytes));
+	CreateHook(NtQueryInformationThread, (void*)NtQueryInformationThreadHook, (void**)&NtQueryInformationThreadTrampoline, (PBYTE)NtQueryInformationThreadBytes, sizeof(NtQueryInformationThreadBytes));
 	CreateHook(NtQueryInformationProcess, (void*)NtQueryInformationProcessHook, (void**)&NtQueryInformationProcessTrampoline, (PBYTE)NtQueryInformationProcessBytes, sizeof(NtQueryInformationProcessBytes));
-	CreateHook(NtSystemDebugControl, (void*)NtSystemDebugControlHook, (void**)&NtSystemDebugControlTrampoline, (PBYTE)NtSystemDebugControlBytes, sizeof(NtSystemDebugControlBytes));
-	//CreateHook(NtCreateFile, (void*)NtCreateFileHook, (void**)&NtCreateFileTrampoline, (PBYTE)NtCreateFileBytes, sizeof(NtCreateFileBytes));
-	CreateHook(NtWriteFile, (void*)NtWriteFileHook, (void**)&NtWriteFileTrampoline, (PBYTE)NtWriteFileBytes, sizeof(NtWriteFileBytes));
+
+	/* spoofing handles */
+	CreateHook(NtOpenProcess, (void*)NtOpenProcessHook, (void**)&NtOpenProcessTrampoline, (PBYTE)NtOpenProcessBytes, sizeof(NtOpenProcessBytes));
+	// add NtDuplicateHandle to these hooks, if any other ways are found by anticheats using them for getting the handle then we will hook those
+
+	/* spoofing threads */
 	CreateHook(NtGetContextThread, (void*)NtGetContextThreadHook, (void**)&NtGetContextThreadTrampoline, (PBYTE)NtGetContextThreadBytes, sizeof(NtGetContextThreadBytes));
 	//CreateHook(NtSetContextThread, (void*)NtSetContextThreadHook, (void**)&NtSetContextThreadTrampoline, (PBYTE)NtSetContextThreadBytes, sizeof(NtSetContextThreadBytes));
-	CreateHook(NtQueryInformationThread, (void*)NtQueryInformationThreadHook, (void**)&NtQueryInformationThreadTrampoline, (PBYTE)NtQueryInformationThreadBytes, sizeof(NtQueryInformationThreadBytes));
+
+	/* anti-debug */
+	CreateHook(NtSetInformationThread, (void*)NtSetInformationThreadHook, (void**)&NtSetInformationThreadTrampoline, (PBYTE)NtSetInformationThreadBytes, sizeof(NtSetInformationThreadBytes));
+	CreateHook(NtSystemDebugControl, (void*)NtSystemDebugControlHook, (void**)&NtSystemDebugControlTrampoline, (PBYTE)NtSystemDebugControlBytes, sizeof(NtSystemDebugControlBytes));
+
+	/* monitoring */
+	//CreateHook(NtCreateFile, (void*)NtCreateFileHook, (void**)&NtCreateFileTrampoline, (PBYTE)NtCreateFileBytes, sizeof(NtCreateFileBytes));
+
 	return true;
 }

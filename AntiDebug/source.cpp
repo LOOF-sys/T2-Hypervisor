@@ -47,7 +47,7 @@ void TryAndGetHandleOfProtectedProcess()
     ProcessEntry.dwSize = sizeof(ProcessEntry);
     while (Process32Next(Snapshot, &ProcessEntry))
     {
-        if (!memcmp(ProcessEntry.szExeFile, "ptarget.exe", sizeof("ptarget.exe") - 1))
+        if (!memcmp(ProcessEntry.szExeFile, "ptarget_ce.exe", sizeof("ptarget_ce.exe") - 1))
         {
             Found = true;
             HANDLE Try = OpenProcess(PROCESS_ALL_ACCESS, false, ProcessEntry.th32ProcessID);
@@ -116,7 +116,7 @@ void FindDebuggersAttached()
 
 bool CheckForTestMode()
 {
-
+    return 0;
 }
 
 // searches processes PEB's for handles
