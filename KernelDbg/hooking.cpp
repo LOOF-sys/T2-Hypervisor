@@ -136,6 +136,7 @@ char NtCreateFileBytes[] = { 0x48,0x81,0xec,0x88,0x00,0x00,0x00, 0x33, 0xc0  ,0x
 char NtWriteFileBytes[] = { 0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10 };
 char NtQueryInformationThreadBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
 
+// this could be changed to a precall hook because of stability relating to these type of hooks failing
 NtQueryValueKey_t NtQueryValueKeyTrampoline;
 NTSTATUS NtQueryValueKeyHook(HANDLE KeyHandle, PUNICODE_STRING ValueName, KEY_VALUE_INFORMATION_CLASS KeyValueInformationClass, PVOID KeyValueInformation, ULONG Length, PULONG ResultLength)
 {
@@ -216,47 +217,45 @@ extern "C" CmOpenKey_t CmOpenKeyTrampoline; CmOpenKey_t CmOpenKeyTrampoline; // 
 extern "C" NTSTATUS __stdcall CmOpenKeyCallback(PHANDLE KeyHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, ULONG OpenOptions, int Unk1, NTSTATUS PreviousStatus)
 {
 	// prevent recursive calls from hooks and bad calls
-	if (IsKernelModeCall() || !NT_SUCCESS(PreviousStatus) || !MmIsAddressValid(KeyHandle)) return PreviousStatus;
-	//KernelPrint("%08x\n", PreviousStatus);
-
-	// lock pages in memory
-	PMDL Mdl = {};
-	auto KeyPath = (wchar_t*)LockPagesAndCreateMapping(&Mdl, ObjectAttributes->ObjectName->Buffer, ObjectAttributes->ObjectName->Length);
-	if (!KeyPath) return PreviousStatus;
-	uint32_t Length = ObjectAttributes->ObjectName->Length;
-
-	// check for port debugging string checks
-	if (Length >= sizeof(L"SystemStartOptions") - 2 && !memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
+	if (IsKernelModeCall() || !NT_SUCCESS(PreviousStatus) || !MmIsAddressValid(KeyHandle) || !MmIsAddressValid(ObjectAttributes) || !MmIsAddressValid(ObjectAttributes->ObjectName) || !MmIsAddressValid(ObjectAttributes->ObjectName->Buffer)) return PreviousStatus;
+	__try
 	{
-		UnlockAndFreeMappedPages(Mdl, KeyPath);
-		return STATUS_OBJECT_NAME_NOT_FOUND;
+		wchar_t* KeyPath = ObjectAttributes->ObjectName->Buffer;
+		uint32_t Length = ObjectAttributes->ObjectName->Length;
+
+		// check for port debugging string checks
+		if (Length >= sizeof(L"SystemStartOptions") - 2 && !memcmp(KeyPath, L"SystemStartOptions", sizeof(L"SystemStartOptions") - 2))
+		{
+			return STATUS_OBJECT_NAME_NOT_FOUND;
+		}
+
+		wchar_t* string_find = swstrstr(KeyPath, (wchar_t*)L"SystemStartOptions", Length / sizeof(wchar_t));
+		if (string_find)
+		{
+			return STATUS_OBJECT_NAME_NOT_FOUND;
+		}
+
+		// check for test mode string checks
+		if (Length >= sizeof(L"TestMode") - 2 && !memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
+		{
+			return STATUS_OBJECT_NAME_NOT_FOUND;
+		}
+
+		string_find = swstrstr(KeyPath, (wchar_t*)L"TestMode", Length / sizeof(wchar_t));
+		if (string_find)
+		{
+			return STATUS_OBJECT_NAME_NOT_FOUND;
+		}
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		KernelPrint("CmOpenKey() BSOD avoided!\n");
 	}
 
-	wchar_t* string_find = swstrstr(KeyPath, (wchar_t*)L"SystemStartOptions", Length / sizeof(wchar_t));
-	if (string_find)
-	{
-		UnlockAndFreeMappedPages(Mdl, KeyPath);
-		return STATUS_OBJECT_NAME_NOT_FOUND;
-	}
-
-	// check for test mode string checks
-	if (Length >= sizeof(L"TestMode") - 2 && !memcmp(KeyPath, L"TestMode", sizeof(L"TestMode") - 2))
-	{
-		UnlockAndFreeMappedPages(Mdl, KeyPath);
-		return STATUS_OBJECT_NAME_NOT_FOUND;
-	}
-
-	string_find = swstrstr(KeyPath, (wchar_t*)L"TestMode", Length / sizeof(wchar_t));
-	if (string_find)
-	{
-		UnlockAndFreeMappedPages(Mdl, KeyPath);
-		return STATUS_OBJECT_NAME_NOT_FOUND;
-	}
-
-	UnlockAndFreeMappedPages(Mdl, KeyPath);
 	return PreviousStatus;
 }
 
+// this might get upgraded to a precall hook now that we have SEH
 NtQuerySystemInformation_t NtQuerySystemInformationTrampoline;
 NTSTATUS NtQuerySystemInformationHook(SYSTEM_INFORMATION_CLASS SystemInformationClass, PVOID SystemInformation, ULONG SystemInformationLength, PULONG ReturnLength)
 {
@@ -292,21 +291,28 @@ extern "C" NtQueryInformationProcess_t NtQueryInformationProcessTrampoline; NtQu
 extern "C" NTSTATUS NtQueryInformationProcessCallback(HANDLE ProcessHandle, PROCESSINFOCLASS ProcessInformationClass, PVOID ProcessInformation, ULONG ProcessInformationLength, PULONG ReturnLength, NTSTATUS PreviousStatus)
 {
 	// prevent recursive calls from hooks
-	if (IsKernelModeCall() || !NT_SUCCESS(PreviousStatus) || !ProcessInformation) return PreviousStatus;
-	if (ProcessInformationClass == ProcessDebugObjectHandle)
+	if (IsKernelModeCall() || !NT_SUCCESS(PreviousStatus) || !ProcessInformation || !MmIsAddressValid(ProcessInformation)) return PreviousStatus;
+	__try
 	{
-		*(uint64_t*)ProcessInformation = 0;
-		return PreviousStatus;
+		if (ProcessInformationClass == ProcessDebugObjectHandle)
+		{
+			*(uint64_t*)ProcessInformation = 0;
+			return PreviousStatus;
+		}
+		if (ProcessInformationClass == ProcessDebugPort)
+		{
+			*(uint64_t*)ProcessInformation = 0;
+			return PreviousStatus;
+		}
+		if (ProcessInformationClass == ProcessDebugFlags)
+		{
+			*(uint32_t*)ProcessInformation = 1; // (debugflags & 2) == 0
+			return PreviousStatus;
+		}
 	}
-	if (ProcessInformationClass == ProcessDebugPort)
+	__except (EXCEPTION_EXECUTE_HANDLER)
 	{
-		*(uint64_t*)ProcessInformation = 0;
-		return PreviousStatus;
-	}
-	if (ProcessInformationClass == ProcessDebugFlags)
-	{
-		*(uint32_t*)ProcessInformation = 1; // (debugflags & 2) == 0
-		return PreviousStatus;
+		KernelPrint("NtQueryInformationProcess() BSOD avoided!\n");
 	}
 	return PreviousStatus;
 }
@@ -318,18 +324,19 @@ extern "C" NtOpenProcess_t NtOpenProcessTrampoline; NtOpenProcess_t NtOpenProces
 extern "C" NTSTATUS NtOpenProcessCallback(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PCLIENT_ID ClientId, NTSTATUS PreviousStatus)
 {
 	// prevent recursive calls from hooks
-	if (IsKernelModeCall() || !NT_SUCCESS(PreviousStatus)) return PreviousStatus;
-
-	PMDL Mdl = {};
-	auto VirtualAddress = (PCLIENT_ID)LockPagesAndCreateMapping(&Mdl, ClientId, sizeof(CLIENT_ID));
-	if (!VirtualAddress) return PreviousStatus;
-	for (uint64_t i = 0; i < eProtectedProcessIds; i++) if ((uint64_t)VirtualAddress->UniqueProcess == ProtectedProcessIds[i])
+	if (IsKernelModeCall() || !MmIsAddressValid(ClientId) || !NT_SUCCESS(PreviousStatus)) return PreviousStatus;
+	__try
 	{
-		NtClose(*ProcessHandle);
-		UnlockAndFreeMappedPages(Mdl, VirtualAddress);
-		return STATUS_ACCESS_DENIED;
+		for (uint64_t i = 0; i < eProtectedProcessIds; i++) if ((uint64_t)ClientId->UniqueProcess == ProtectedProcessIds[i])
+		{
+			NtClose(*ProcessHandle);
+			return STATUS_ACCESS_DENIED;
+		}
 	}
-	UnlockAndFreeMappedPages(Mdl, VirtualAddress);
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		KernelPrint("NtOpenProcess() BSOD avoided!\n");
+	}
 	return PreviousStatus;
 }
 
@@ -381,21 +388,22 @@ NTSTATUS NtGetContextThreadHook(HANDLE Thread, PCONTEXT Context)
 	// get results before modifying them
 	NTSTATUS Code = NtGetContextThreadTrampoline(Thread, Context);
 	if (!NT_SUCCESS(Code)) return Code;
-
-	// lock the pages in memory to prevent a crash
-	PMDL Mdl = {};
-	Context = (PCONTEXT)LockPagesAndCreateMapping(&Mdl, Context, sizeof(CONTEXT));
-	if (!Context) return Code;
-	if (Context->ContextFlags & 0x10) // querying debug flags
+	__try
 	{
-		Context->Dr0 = 0; // from usermode the process thats being debugged as a whole no threads in that process can change each others debug registers (preventing debug register logic checks)
-		Context->Dr1 = 0;
-		Context->Dr2 = 0;
-		Context->Dr3 = 0;
-		Context->Dr6 = 0;
-		Context->Dr7 = 0;
+		if (Context->ContextFlags & 0x10) // querying debug flags
+		{
+			Context->Dr0 = 0; // from usermode the process thats being debugged as a whole no threads in that process can change each others debug registers (preventing debug register logic checks)
+			Context->Dr1 = 0;
+			Context->Dr2 = 0;
+			Context->Dr3 = 0;
+			Context->Dr6 = 0;
+			Context->Dr7 = 0;
+		}
 	}
-	UnlockAndFreeMappedPages(Mdl, Context);
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		KernelPrint("NtGetContextThread() BSOD avoided!\n");
+	}
 	return Code;
 }
 
@@ -654,7 +662,7 @@ bool Hooking_CreateAllHooks(void* BaseAddress)
 	if (!NT_SUCCESS(Code)) KernelPrint("ObProcessCallback not registered: %p\n", (uint64_t)Code);
 	//_NtLockVirtualMemory = (NtLockVirtualMemory_t)GetSyscallExportFromServiceTable(ServiceTable, NtLockVirtualMemoryNumber);
 	//_NtUnlockVirtualMemory = (NtUnlockVirtualMemory_t)(ntoskrnl + NtUnlockVirtualMemory_offset);
-	//CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
+	CreateHook(NtQueryValueKey, (void*)NtQueryValueKeyHook, (void**)&NtQueryValueKeyTrampoline, (PBYTE)NtQueryValueKeyBytes, sizeof(NtQueryValueKeyBytes));
 	CreateHook(CmOpenKey, (void*)CmOpenKeyHook, (void**)&CmOpenKeyTrampoline, (PBYTE)CmOpenKeyBytes, sizeof(CmOpenKeyBytes));
 	CreateHook(NtQuerySystemInformation, (void*)NtQuerySystemInformationHook, (void**)&NtQuerySystemInformationTrampoline, (PBYTE)NtQuerySystemInformationBytes, sizeof(NtQuerySystemInformationBytes));
 	//CreateHook(NtOpenProcess, (void*)NtOpenProcessHook, (void**)&NtOpenProcessTrampoline, (PBYTE)NtOpenProcessBytes, sizeof(NtOpenProcessBytes));
