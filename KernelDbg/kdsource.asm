@@ -10,6 +10,7 @@ extern CmOpenKeyTrampoline : QWORD
 extern NtOpenProcessTrampoline : QWORD
 extern NtQueryInformationProcessTrampoline : QWORD
 extern NtWriteFileTrampoline : QWORD
+extern ObOpenObjectByPointerTrampoline : QWORD
 
 ; functions
 NtSetInformationThreadCallback proto C
@@ -18,6 +19,7 @@ NtQueryInformationThreadCallback proto C
 NtOpenProcessCallback proto C
 NtQueryInformationProcessCallback proto C
 NtWriteFileCallback proto C
+ObOpenObjectByPointerCallback proto C
 
 .code
 pushaq MACRO
@@ -431,7 +433,7 @@ NtWriteFileHook proc
 	mov [rsp+72], r10 ; 10th argument is ntstatus from previous call
 	call NtWriteFileCallback ; return is the status code
 	add rsp, 80
-	
+		
 	; recover stack and leave
 	pop r15
 	pop r14
@@ -443,6 +445,68 @@ NtWriteFileHook proc
 	add rsp, 32 ; get rid of 4 saved arguments
 	ret ; return rax as ntstatus
 NtWriteFileHook endp
+
+; AHCODES prehook
+ObOpenObjectByPointerHook proc
+	push rcx ; + 80
+	push rdx ; + 72
+	push r8 ; + 64
+	push r9 ; + 56
+	push rbx ; + 48
+	push rsi ; + 40
+	push rdi ; + 32
+	push r12 ; + 24
+	push r13 ; + 16
+	push r14 ; + 8
+	push r15 ;
+	
+	sub rsp, 72
+	mov [rsp], rcx
+	mov [rsp+8], rdx
+	mov [rsp+16], r8
+	mov [rsp+24], r9
+	mov rax, [rsp+200]
+	mov [rsp+32], rax
+	mov rax, [rsp+208]
+	mov [rsp+40], rax
+	mov rax, [rsp+216]
+	mov [rsp+48], rax
+	lea rax, [rsp+64]
+	mov [rsp+56], rax ; NTSTATUS pointer
+	call ObOpenObjectByPointerCallback
+	mov rbx, [rsp+64] ; retrieve stored NTSTATUS
+	add rsp, 72
+	cmp rax, 0
+	jz exit_normal
+	
+	; detoured exit
+	mov rax, rbx
+	pop r15
+	pop r14
+	pop r13
+	pop r12
+	pop rdi
+	pop rsi
+	pop rbx
+	add rsp, 32 ; delete the 4 saved arguments (context cant look suspicious)
+	ret
+	
+	; exit by returning to the original function
+	exit_normal:
+	pop r15
+	pop r14
+	pop r13
+	pop r12
+	pop rdi
+	pop rsi
+	pop rbx
+	pop r9
+	pop r8
+	pop rdx
+	pop rcx
+	mov rax, [ObOpenObjectByPointerTrampoline]
+	jmp rax
+ObOpenObjectByPointerHook endp
 
 set_syscall_return proc
 	mov [SYSCALL_RETURN_ADDRESS], rcx

@@ -655,7 +655,7 @@ typedef enum _DRIVER_COMMUNICATION_NUMBERS
 	SpoofProcessHandle
 };
 
-// Assembly Hook Codes
+// Assembly Hook Codes (precall hook)
 typedef enum AHCODES
 {
 	RETURN_NORMAL,

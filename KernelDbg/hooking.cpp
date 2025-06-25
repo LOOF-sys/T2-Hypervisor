@@ -22,8 +22,9 @@ using NtUnlockVirtualMemory_t = NTSTATUS(__stdcall*)(HANDLE ProcessHandle, PVOID
 using NtQueryInformationThread_t = NTSTATUS(__stdcall*)(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass, PVOID ThreadInformation, ULONG ThreadInformationLength, PULONG ReturnLength);
 using AsmSetupTrampoline_t = void(__stdcall*)(void* Address);
 using NtUserGetWindowProcessHandle_t = HANDLE(__stdcall*)(HWND Window, ACCESS_MASK AccessRights);
-//using RtlInsertInvertedFunctionTable_t = void(__stdcall*)(PINVERTED_FUNCTION_TABLE InvertedTable, PVOID ImageBase, ULONG SizeOfImage); old version of windows
 using RtlInsertInvertedFunctionTable_t = void(__stdcall*)(void* DllBaseAddress, uint64_t ImageSize); // using new windows version function type
+using NtDuplicateObject_t = NTSTATUS(__stdcall*)(HANDLE SourceProcessHandle, HANDLE SourceHandle, HANDLE TargetProcessHandle, PHANDLE TargetHandle, ACCESS_MASK DesiredAccess, ULONG HandleAttributes, ULONG Options);
+using ObOpenObjectByPointer_t = NTSTATUS(__stdcall*)(PVOID Object, ULONG HandleAttributes, PACCESS_STATE PassedAccessState, ACCESS_MASK DesiredAccess, POBJECT_TYPE ObjectType, KPROCESSOR_MODE AccessMode, PHANDLE Handle);
 
 RtlInsertInvertedFunctionTable_t _RtlInsertInvertedFunctionTable;
 void RtlInsertInvertedFunctionTable(void* DllBaseAddress, uint64_t ImageSize)
@@ -116,6 +117,7 @@ uint32_t NtQuerySystemInformationNumber = 54;
 uint32_t NtCreateFileNumber = 85;
 uint32_t NtWriteFileNumber = 8;
 uint32_t NtQueryInformationThreadNumber = 37;
+uint32_t NtDuplicateObjectNumber = 60;
 
 // detour hook bytes
 char NtQueryValueKeyBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
@@ -135,6 +137,8 @@ char NtQuerySystemInformationBytes[] = {0x40,0x53,0x48,0x83,0xec,0x30,0x45,0x33,
 char NtCreateFileBytes[] = { 0x48,0x81,0xec,0x88,0x00,0x00,0x00, 0x33, 0xc0  ,0x48,0x89,0x44,0x24,0x78 };
 char NtWriteFileBytes[] = { 0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10 };
 char NtQueryInformationThreadBytes[] = { 0x40, 0x53, 0x56, 0x57, 0x41, 0x54,0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
+char NtDuplicateObjectBytes[] = { 0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x41,0x56,0x41,0x57 };
+char ObOpenObjectByPointerBytes[] = { 0x40,0x53,0x55,0x56,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0x40,0x02,0x00,0x00 };
 
 // this could be changed to the assembly based postcall hook because of stability relating to these type of mainstream hooks failing
 NtQueryValueKey_t NtQueryValueKeyTrampoline;
@@ -317,29 +321,29 @@ extern "C" NTSTATUS NtQueryInformationProcessCallback(HANDLE ProcessHandle, PROC
 	return PreviousStatus;
 }
 
-// post-hook
+// this needs to be altered to a prehook probably (not working rn not sure why)
 uint16_t eProtectedProcessIds = 0;
 uint64_t* ProtectedProcessIds = {};
-extern "C" NTSTATUS NtOpenProcessHook(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PCLIENT_ID ClientId);
-extern "C" NtOpenProcess_t NtOpenProcessTrampoline; NtOpenProcess_t NtOpenProcessTrampoline;
-extern "C" NTSTATUS NtOpenProcessCallback(PHANDLE ProcessHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes, PCLIENT_ID ClientId, NTSTATUS PreviousStatus)
+extern "C" NTSTATUS ObOpenObjectByPointerHook(PVOID Object, ULONG HandleAttributes, PACCESS_STATE PassedAccessState, ACCESS_MASK DesiredAccess, POBJECT_TYPE ObjectType, KPROCESSOR_MODE AccessMode, PHANDLE Handle);
+extern "C" ObOpenObjectByPointer_t ObOpenObjectByPointerTrampoline; ObOpenObjectByPointer_t ObOpenObjectByPointerTrampoline;
+extern "C" AHCODES ObOpenObjectByPointerCallback(PVOID Object, ULONG HandleAttributes, PACCESS_STATE PassedAccessState, ACCESS_MASK DesiredAccess, POBJECT_TYPE ObjectType, KPROCESSOR_MODE AccessMode, PHANDLE Handle, NTSTATUS * Status)
 {
-	// prevent recursive calls from hooks
-	if (IsKernelModeCall() || !MmIsAddressValid(ClientId) || !NT_SUCCESS(PreviousStatus)) return PreviousStatus;
+	if (!MmIsAddressValid((void*)((uintptr_t)Object + PEPROCESS_PROCESS_ID))) return RETURN_NORMAL; // this is not a PEPROCESS structure most likely
 	__try
 	{
-		for (uint64_t i = 0; i < eProtectedProcessIds; i++) if ((uint64_t)ClientId->UniqueProcess == ProtectedProcessIds[i])
+		// instead of actually checking for the object type we will just guess because we have SEH and were not operating in a kernel anticheat monitored place
+		for (uint64_t i = 0; i < eProtectedProcessIds; i++) if (*(uint64_t*)((uintptr_t)Object + PEPROCESS_PROCESS_ID) == ProtectedProcessIds[i])
 		{
-			KernelPrint("Handle permission denied\n");
-			NtClose(*ProcessHandle);
-			return STATUS_ACCESS_DENIED;
+			KernelPrint("Handle permission denied to PID: %llu\n", *(uint64_t*)((uintptr_t)Object + PEPROCESS_PROCESS_ID));
+			*Status = STATUS_ACCESS_DENIED;
+			return RETURN_DETOURED;
 		}
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER)
 	{
-		KernelPrint("NtOpenProcess() BSOD avoided!\n");
+		KernelPrint("ObOpenObjectByPointer() BSOD avoided!\n");
 	}
-	return PreviousStatus;
+	return RETURN_NORMAL;
 }
 
 // this probably wont be used
@@ -589,6 +593,7 @@ bool Hooking_CreateAllHooks(void* BaseAddress)
 	CallbackRegisteration.Altitude = Altitude;
 	CallbackRegisteration.OperationRegistration = &OperationRegisteration;
 
+	// future self if ur wondering why everything is using "GetSyscallExportFromServiceTable" for no reason, its a lot faster then iterating the entire exports table, this just takes a number and does some math to get u an offset + addr
 	auto NtQueryValueKey = (NtQueryValueKey_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryValueKeyNumber);
 	auto NtOpenProcess = (NtOpenProcess_t)GetSyscallExportFromServiceTable(ServiceTable, NtOpenProcessNumber);
 	auto NtQueryInformationProcess = (NtQueryInformationProcess_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryInformationProcessNumber);
@@ -604,8 +609,9 @@ bool Hooking_CreateAllHooks(void* BaseAddress)
 	auto NtQuerySystemInformation = (NtQuerySystemInformation_t)GetSyscallExportFromServiceTable(ServiceTable, NtQuerySystemInformationNumber);
 	auto NtCreateFile = (NtCreateFile_t)GetSyscallExportFromServiceTable(ServiceTable, NtCreateFileNumber);
 	auto NtWriteFile = (NtWriteFile_t)GetSyscallExportFromServiceTable(ServiceTable, NtWriteFileNumber);
-	auto NtDuplicateHandle = nullptr;
+	auto NtDuplicateObject = (NtDuplicateObject_t)GetSyscallExportFromServiceTable(ServiceTable, NtDuplicateObjectNumber);
 	auto NtQueryInformationThread = (NtQueryInformationThread_t)GetSyscallExportFromServiceTable(ServiceTable, NtQueryInformationThreadNumber);
+	auto ObOpenObjectByPointer = (ObOpenObjectByPointer_t)GetSystemExport((void*)ntoskrnl, "ObOpenObjectByPointer");
 	auto pRtlInsertInvertedFunctionTable = (RtlInsertInvertedFunctionTable_t)SignatureScanFor((uint8_t*)ntoskrnl, ntoskrnl_size, "48 8B C4 48 89 58 08 57 48 83 EC 40 48 83 60 ?? ?? 4C 8D 40 20 83 60 20 00 8B DA 48 8D 50 E8 C6 40 18 00 48 8B F9 E8 ?? ?? ?? ??", sizeof("48 8B C4 48 89 58 08 57 48 83 EC 40 48 83 60 ?? ?? 4C 8D 40 20 83 60 20 00 8B DA 48 8D 50 E8 C6 40 18 00 48 8B F9 E8 ?? ?? ?? ??") - 1);
 	_RtlInsertInvertedFunctionTable = pRtlInsertInvertedFunctionTable;
 	KeUnstackDetachProcess(&AsyncronousProcedureCallState);
@@ -634,8 +640,7 @@ bool Hooking_CreateAllHooks(void* BaseAddress)
 	CreateHook(NtQueryInformationProcess, (void*)NtQueryInformationProcessHook, (void**)&NtQueryInformationProcessTrampoline, (PBYTE)NtQueryInformationProcessBytes, sizeof(NtQueryInformationProcessBytes));
 
 	/* spoofing handles */
-	CreateHook(NtOpenProcess, (void*)NtOpenProcessHook, (void**)&NtOpenProcessTrampoline, (PBYTE)NtOpenProcessBytes, sizeof(NtOpenProcessBytes));
-	// add NtDuplicateHandle to these hooks, if any other ways are found by anticheats using them for getting the handle then we will hook those
+	CreateHook(ObOpenObjectByPointer, ObOpenObjectByPointerHook, (void**)&ObOpenObjectByPointerTrampoline, (PBYTE)ObOpenObjectByPointerBytes, sizeof(ObOpenObjectByPointerBytes));
 
 	/* spoofing threads */
 	CreateHook(NtGetContextThread, (void*)NtGetContextThreadHook, (void**)&NtGetContextThreadTrampoline, (PBYTE)NtGetContextThreadBytes, sizeof(NtGetContextThreadBytes));
